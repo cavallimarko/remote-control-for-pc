@@ -20,6 +20,7 @@ Windows server (.NET 9 SDK):
 dotnet test windows/RemoteMouse.sln
 dotnet run --project windows/RemoteMouse.Server
 dotnet run --project windows/RemoteMouse.Server -- --selftest   # nudges the pointer a few pixels and writes the result to %TEMP%\remotemouse-selftest.txt
+dotnet run --project windows/RemoteMouse.Server -- --selftest-mdns  # registers the mDNS service and checks a real query finds it (%TEMP%emotemouse-mdns-selftest.txt)
 ```
 
 Android app (JDK 17+, Android SDK with platform 36):
@@ -44,15 +45,15 @@ Working and tested:
 * Protocol, pairing, TLS, encrypted UDP motion, held-input release when the phone disconnects or goes quiet (60 .NET tests, loopback end-to-end tests with real TLS and UDP).
 * Windows `SendInput` injection, verified on a multi-monitor setup with a monitor at negative coordinates.
 * The Android client against the real Windows server (pair by token, pair by code, reconnect, pin mismatch, unknown device).
-* Gesture engine, keyboard and text handling, QR link parsing (52 JVM unit tests).
+* Gesture engine, keyboard and text handling, QR link parsing, discovery parsing and matching (57 JVM unit tests).
+* Automatic discovery: the PC announces `_rmouse._tcp` through Windows' own mDNS responder; `--selftest-mdns` registers it and checks a real multicast query gets the right answer.
 
-Written and compiling, but not yet run on a phone or the Windows tray UI:
+Written and compiling, but not yet run on a phone or the Windows tray UI (this includes the phone's `NsdManager` browsing, which has only been unit-tested for parsing):
 
 * The Compose screens (connect, pad, keys, media, settings) and the tray UI (pairing window, device list). Check them on a real device before trusting layout and touch feel; sensitivity constants in `GestureEngine.kt` are first guesses.
 
 Not built yet:
 
-* Automatic discovery (mDNS) on either side: connect by QR code or typed address for now.
 * Fallback to TCP when UDP is blocked by the network.
 * Installer, firewall rule, code signing, app icon. On first run Windows asks to allow the app on the network; allow it on Private networks only.
 * Elevated windows (needs a `uiAccess` build), lock screen and UAC prompts.

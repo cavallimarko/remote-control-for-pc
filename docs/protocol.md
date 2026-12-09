@@ -63,3 +63,15 @@ Server behaviour that is part of the protocol:
 * Move deltas are in 1/16 pixel. Scroll deltas are in wheel units (120 = one notch).
 * The counter starts at 1 and must increase for each datagram. The server drops any datagram whose counter is not greater than the highest it has accepted for that session. Bad tags are dropped silently, with no reply.
 * The phone sums deltas per frame and sends at most 120 datagrams per second.
+
+## Discovery (mDNS, optional)
+
+The PC announces `_rmouse._tcp` on the local network (Windows: `DnsServiceRegister`; Android: `NsdManager`). The instance name is `RemoteMouse-<PC name>`, the port is the TCP port, and the TXT records are:
+
+| key  | value |
+|------|-------|
+| `v`    | `1`, the discovery format version; clients ignore other values |
+| `name` | PC name for display |
+| `fp`   | first 16 hex characters of the certificate's SHA-256 fingerprint |
+
+Discovery is a convenience only and is not trusted: the phone matches a saved PC by `fp` to update its address, but every connection is still authenticated by the full pinned fingerprint, and pairing a PC that was only discovered still needs the 6-digit code confirmed on the PC.

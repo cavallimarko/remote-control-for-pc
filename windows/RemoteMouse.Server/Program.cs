@@ -15,6 +15,12 @@ internal static class Program
             return;
         }
 
+        if (args.Contains("--selftest-mdns"))
+        {
+            MdnsSelfTest.Run();
+            return;
+        }
+
         using var mutex = new Mutex(true, @"Local\RemoteMouse.Server.SingleInstance", out bool first);
         if (!first) return;                                          // already running in the tray
 

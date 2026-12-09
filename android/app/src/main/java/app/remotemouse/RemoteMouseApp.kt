@@ -6,6 +6,9 @@ import app.remotemouse.data.AppData
 import app.remotemouse.data.SavedPc
 import app.remotemouse.data.SecureStore
 import app.remotemouse.data.SettingsStore
+import app.remotemouse.discovery.DiscoveredPc
+import app.remotemouse.discovery.Discovery
+import app.remotemouse.discovery.PcDiscovery
 import app.remotemouse.net.RemoteClient
 import app.remotemouse.net.Target
 import app.remotemouse.protocol.Hex
@@ -33,6 +36,7 @@ class Graph(app: Application) {
     private var lastTarget: Target? = null
 
     val settings = SettingsStore(app)
+    val discovery = PcDiscovery(app)
     val client = RemoteClient(scope, Build.MODEL ?: "Android phone")
     val data: StateFlow<AppData> = _data
 
@@ -40,6 +44,24 @@ class Graph(app: Application) {
 
     fun pair(host: String, port: Int, fingerprint: String?, oneTimeToken: String?) =
         begin(Target.New(host, port, fingerprint, oneTimeToken))
+
+    /**
+     * A PC seen on the network. If it is one we already paired with (same certificate fingerprint), connect with
+     * its current address and remember that address; otherwise pair by code, which needs "Add a phone" open on the PC.
+     */
+    fun connectDiscovered(found: DiscoveredPc) {
+        val saved = Discovery.matchSaved(found, _data.value.pcs)
+        if (saved == null) {
+            pair(found.host, found.port, null, null)
+            return
+        }
+        val updated = saved.copy(host = found.host, port = found.port)
+        if (updated != saved) {
+            _data.value = _data.value.withPc(updated)
+            secure.save(_data.value)
+        }
+        connect(updated)
+    }
 
     fun retry() { lastTarget?.let(::begin) }
 

@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.remotemouse.discovery.Discovery
 import app.remotemouse.net.ConnectionState
 import app.remotemouse.net.PairingLink
 import com.google.mlkit.common.MlKitException
@@ -58,6 +60,11 @@ private fun ConnectScreen(graph: Graph, state: ConnectionState) {
     val context = LocalContext.current
     var showAddress by remember { mutableStateOf(false) }
     var scanError by remember { mutableStateOf<String?>(null) }
+    val found by graph.discovery.found.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) {
+        graph.discovery.start()
+        onDispose { graph.discovery.stop() }
+    }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding().padding(horizontal = 20.dp, vertical = 16.dp)) {
@@ -74,26 +81,28 @@ private fun ConnectScreen(graph: Graph, state: ConnectionState) {
                     }
                     scanError?.let { Text(it, color = MaterialTheme.colorScheme.error); Spacer(Modifier.height(8.dp)) }
 
-                    Text("Your computers", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(8.dp))
-                    if (data.pcs.isEmpty()) {
+                    val savedElsewhere = data.pcs.filter { pc -> found.none { Discovery.matchSaved(it, listOf(pc)) != null } }
+                    if (found.isEmpty() && data.pcs.isEmpty()) {
                         Text(
-                            "None yet. On the PC, right-click the Remote Mouse tray icon and choose “Add a phone”, then scan the code it shows.",
+                            "Looking for PCs on this Wi-Fi… On the PC, right-click the Remote Mouse tray icon and choose “Add a phone”. " +
+                                "If it doesn't show up here, scan the QR code it displays.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(data.pcs, key = { it.fingerprint }) { pc ->
-                            Card(
-                                Modifier.fillMaxWidth().clickable { scanError = null; graph.connect(pc) },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            ) {
-                                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(pc.name, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                                        Text(pc.host, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
+                        if (found.isNotEmpty()) {
+                            item { Text("On this network", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            items(found, key = { "found-" + it.fingerprintPrefix }) { pc ->
+                                val saved = Discovery.matchSaved(pc, data.pcs)
+                                PcCard(pc.name, pc.host, if (saved != null) "Paired" else "Tap to pair", onClick = { scanError = null; graph.connectDiscovered(pc) }) {
+                                    if (saved != null) TextButton(onClick = { graph.forget(saved.fingerprint) }) { Text("Remove") }
+                                }
+                            }
+                        }
+                        if (savedElsewhere.isNotEmpty()) {
+                            item { Text("Saved, not seen on this network", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            items(savedElsewhere, key = { it.fingerprint }) { pc ->
+                                PcCard(pc.name, pc.host, null, onClick = { scanError = null; graph.connect(pc) }) {
                                     TextButton(onClick = { graph.forget(pc.fingerprint) }) { Text("Remove") }
                                 }
                             }
@@ -115,6 +124,23 @@ private fun ConnectScreen(graph: Graph, state: ConnectionState) {
     }
 
     if (showAddress) AddressDialog(onDismiss = { showAddress = false }) { host -> showAddress = false; graph.pair(host, 47800, null, null) }
+}
+
+@Composable
+private fun PcCard(name: String, host: String, badge: String?, onClick: () -> Unit, trailing: @Composable () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(name, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                Text(if (badge != null) "$host · $badge" else host, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            trailing()
+        }
+    }
 }
 
 @Composable

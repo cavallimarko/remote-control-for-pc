@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remote Mouse Plan</title>
+<meta name="claude:search" content="A research summary, architecture plan and screen design for an Android app that turns a phone into a touchpad and keyboard for a Windows PC. It covers how existing remote-mouse apps work, their security failures, the protocol, Windows input-injection limits, gesture rules, a phased roadmap and phone and tray-app mockups. Dark plum page with diagrams and phone frames.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical design doc for one builder, conclusion first
+   IDEA the engineering spec a small studio pins above the desk before writing code
+   PICTURE the system diagram (phone to Wi-Fi to tray server to SendInput), then a strip of real phone screens
+   COLOUR night desk: plum-black ground, white ink, rose accent for the chosen path, dusk for secondary
+   TYPE Inter Tight 300 large titles + Inter body
+   LAYOUT title and verdict across the top, diagram full width beneath; phones scroll sideways; phone stacks it all */
+:root{color-scheme:dark;--bg:#1a0f1f;--ink:#f6eef8;--mute:#c3b4cc;--rose:#ff8fa3;--dusk:#8f7aa8;--panel:#24162b;--line:#3d2a47;--deep:#120a16}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-weight:300;font-size:clamp(34px,5.4vw,56px);max-width:16em}
+h2{font-weight:500;font-size:clamp(26px,3.2vw,34px);margin-bottom:14px}
+h3{font-weight:600;font-size:19px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--rose)}
+code{font:14px/1.4 ui-monospace,Consolas,monospace;color:#ffd0da;overflow-wrap:anywhere}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{font-size:19px;color:var(--mute);max-width:60ch;margin-top:16px}
+.lede b{color:var(--ink);font-weight:600}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-block:1px solid var(--line);background:var(--deep)}
+nav.scroll a{flex:none;color:var(--mute);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--panel);color:var(--ink);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+figure{margin:24px 0 0}
+figcaption{color:var(--mute);font-size:15px;margin-top:10px;max-width:70ch}
+.arch{width:100%;height:auto;display:block}
+.dg{overflow-x:auto;background:var(--deep);border:1px solid var(--line);border-radius:14px;padding:12px}
+.dg svg{min-width:760px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+@media(max-width:820px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.card h3{margin-top:0}
+.card p:last-child{margin-bottom:0}
+ul{margin:0 0 12px;padding-left:20px}
+li{margin:4px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td:first-child{white-space:nowrap}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;background:#3a2140;color:var(--rose);white-space:nowrap}
+.tag.d{background:#2b2238;color:#cbb9e4}
+/* phones */
+.strip{display:flex;gap:22px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 2px 18px}
+.shot{flex:none;scroll-snap-align:start;width:264px}
+.shot p{font-size:14px;color:var(--mute);margin-top:12px}
+.shot h3{font-size:17px;margin:14px 0 4px}
+.phone{width:264px;height:540px;border-radius:34px;background:#0b0710;border:2px solid #4a3654;padding:10px;box-shadow:0 0 0 6px #140c18}
+.scr{height:100%;border-radius:25px;background:#f7f5fa;color:#1d1822;overflow:hidden;display:flex;flex-direction:column;font-size:13px;position:relative}
+.sb{display:flex;justify-content:space-between;padding:8px 16px 4px;font-size:12px;font-weight:600}
+.ap{padding:6px 16px 10px;font:600 18px/1.2 Inter,sans-serif}
+.row{margin:0 12px 8px;background:#fff;border:1px solid #e4dfea;border-radius:14px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.row b{display:block;font-size:13px}
+.row small{color:#6e6577;font-size:12px}
+.pill{font-size:11px;padding:2px 8px;border-radius:99px;background:#ffe1e7;color:#b0223f;white-space:nowrap}
+.pill.n{background:#ece8f2;color:#5a4f66}
+.btn{margin:6px 12px;border-radius:12px;padding:11px;text-align:center;font-weight:600;font-size:13px;background:#2a1a33;color:#fff}
+.btn.o{background:transparent;border:1.5px solid #c9c0d3;color:#2a1a33}
+.sec{font-size:12px;color:#6e6577;padding:10px 16px 6px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:6px 14px;font-size:12px;font-weight:600}
+.lat{color:#1a8a4a;font-weight:500}
+.pad{flex:1;margin:4px 10px;border-radius:18px;background:linear-gradient(160deg,#2a1d33,#1c1323);position:relative;overflow:hidden}
+.pad .sstrip{position:absolute;right:6px;top:12px;bottom:12px;width:16px;border-radius:8px;background:repeating-linear-gradient(#ffffff14 0 2px,transparent 2px 10px)}
+.pad .hint{position:absolute;left:14px;bottom:12px;color:#b7a6c4;font-size:11px}
+.mb{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 10px 6px}
+.mb div{height:44px;border-radius:12px;background:#ece8f2}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #e4dfea;background:#fff;padding:6px 0 10px}
+.tabs span{text-align:center;font-size:11px;color:#6e6577;padding-top:22px;position:relative}
+.tabs span::before{content:"";position:absolute;top:2px;left:50%;width:18px;height:16px;margin-left:-9px;border:2px solid currentColor;border-radius:5px}
+.tabs span.on{color:#b0223f;font-weight:600}
+.mods{display:flex;gap:4px;padding:6px 8px;flex-wrap:wrap}
+.mods span{flex:1 0 auto;background:#fff;border:1px solid #ddd5e5;border-radius:8px;padding:7px 6px;text-align:center;font-size:12px;font-weight:600}
+.mods span.on{background:#2a1a33;color:#fff;border-color:#2a1a33}
+.kb{background:#d9d4df;padding:8px 4px 10px;display:grid;gap:5px}
+.kr{display:flex;gap:4px;justify-content:center}
+.kr i{display:block;width:19px;height:30px;border-radius:5px;background:#fff;font:500 12px/30px Inter;text-align:center;font-style:normal;color:#333}
+.kr i.w{width:44px}.kr i.sp{width:120px}
+.ime{font-size:10px;text-align:center;color:#6e6577;padding-top:2px}
+.code{font:300 40px/1 "Inter Tight",sans-serif;letter-spacing:.08em;text-align:center;margin:26px 0 8px}
+.media{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+.vol{width:190px;height:6px;border-radius:3px;background:#e4dfea;position:relative}
+.vol::after{content:"";position:absolute;left:0;top:0;bottom:0;width:62%;border-radius:3px;background:#b0223f}
+.vol::before{content:"";position:absolute;left:62%;top:-7px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#fff;border:2px solid #b0223f}
+.set{margin:0 12px 6px;background:#fff;border:1px solid #e4dfea;border-radius:12px;padding:9px 12px}
+.set label{display:flex;justify-content:space-between;font-size:12px;font-weight:600}
+.set .bar{height:4px;background:#e4dfea;border-radius:2px;margin-top:8px;position:relative}
+.set .bar b{position:absolute;inset:0 auto 0 0;background:#b0223f;border-radius:2px}
+.sw{width:30px;height:18px;border-radius:9px;background:#b0223f;position:relative;flex:none}
+.sw::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.sw.off{background:#cfc7d8}.sw.off::after{right:auto;left:2px}
+.navb{display:flex;gap:10px;margin-top:4px}
+.navb button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 18px Inter;cursor:pointer}
+.navb button:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+/* windows mockups */
+.win{background:#f3f3f3;color:#1b1b1b;border-radius:10px;border:1px solid #555;overflow:hidden;font:13px/1.45 "Segoe UI",Inter,sans-serif}
+.win .tb{background:#fff;padding:8px 12px;font-size:12px;display:flex;justify-content:space-between;border-bottom:1px solid #ddd}
+.win .bd{padding:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.qr{width:120px;height:120px;background:#fff;padding:6px;border:1px solid #ccc}
+.menu{background:#f9f9f9;color:#1b1b1b;border-radius:8px;border:1px solid #888;padding:6px 0;font:13px/1.4 "Segoe UI",Inter,sans-serif;max-width:300px}
+.menu div{padding:7px 16px}
+.menu hr{border:0;border-top:1px solid #ddd;margin:4px 0}
+.menu .st{font-weight:600}
+.menu .g{color:#666;font-size:12px}
+.wb{display:inline-block;padding:6px 14px;border-radius:5px;background:#0067c0;color:#fff;font-size:12px;margin-right:6px}
+.wb.s{background:#e5e5e5;color:#1b1b1b}
+.phase{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;padding:16px 0;border-bottom:1px solid var(--line)}
+.phase h3{margin:0;font-size:18px}
+.phase small{color:var(--mute)}
+@media(max-width:600px){.phase{grid-template-columns:minmax(0,1fr);gap:6px}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute)}}
+.note{font-size:14px;color:var(--mute)}
+.src li{font-size:15px}
+@media(prefers-reduced-motion:no-preference){.tok{animation:run 3.2s linear infinite}}
+@keyframes run{from{offset-distance:0%}to{offset-distance:100%}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+<h1>Remote mouse for Android and Windows: research, plan and design</h1>
+<p class="lede"><b>Recommendation:</b> build two parts. The first is a Kotlin Android app. The second is a small C#&nbsp;.NET 8 tray server that injects input with Win32 <code>SendInput</code>. They talk over an encrypted local Wi-Fi link that you pair once with a QR code. Bluetooth HID, which needs no PC software, comes later as a second mode. Security is the thing to get right: the best-known app in this category shipped critical remote-code-execution bugs.</p>
+<figure>
+<div class="dg">
+<svg class="arch" viewBox="0 0 1000 400" role="img" aria-label="The phone sends motion over encrypted UDP and clicks, keys and text over a TLS TCP link to a tray server on the PC, which turns them into SendInput calls. Discovery uses mDNS or a QR code; Bluetooth HID is a later server-free path.">
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff8fa3"/></marker>
+<marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8f7aa8"/></marker>
+</defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="#f6eef8">
+<rect x="20" y="30" width="220" height="300" rx="28" fill="#24162b" stroke="#4a3654" stroke-width="2"/>
+<text x="130" y="58" text-anchor="middle" font-weight="600" font-size="15">Android phone</text>
+<g font-size="12.5">
+<rect x="40" y="74" width="180" height="40" rx="8" fill="#2f1e38"/><text x="130" y="99" text-anchor="middle">Touchpad + gestures</text>
+<rect x="40" y="122" width="180" height="40" rx="8" fill="#2f1e38"/><text x="130" y="147" text-anchor="middle">Keyboard / IME bridge</text>
+<rect x="40" y="170" width="180" height="40" rx="8" fill="#2f1e38"/><text x="130" y="195" text-anchor="middle">Event encoder, 120 Hz batch</text>
+<rect x="40" y="218" width="180" height="40" rx="8" fill="#3a2140" stroke="#ff8fa3"/><text x="130" y="243" text-anchor="middle">Session: TLS + AEAD keys</text>
+<rect x="40" y="266" width="180" height="40" rx="8" fill="#2f1e38"/><text x="130" y="291" text-anchor="middle">Discovery: NSD / QR scan</text>
+</g>
+<rect x="760" y="30" width="220" height="300" rx="14" fill="#24162b" stroke="#4a3654" stroke-width="2"/>
+<text x="870" y="58" text-anchor="middle" font-weight="600" font-size="15">Windows tray server</text>
+<g font-size="12.5">
+<rect x="780" y="74" width="180" height="40" rx="8" fill="#2f1e38"/><text x="870" y="99" text-anchor="middle">mDNS advert + pairing UI</text>
+<rect x="780" y="122" width="180" height="40" rx="8" fill="#3a2140" stroke="#ff8fa3"/><text x="870" y="147" text-anchor="middle">Session: verify + decrypt</text>
+<rect x="780" y="170" width="180" height="40" rx="8" fill="#2f1e38"/><text x="870" y="195" text-anchor="middle">Dispatcher (allow-list only)</text>
+<rect x="780" y="218" width="180" height="40" rx="8" fill="#2f1e38"/><text x="870" y="243" text-anchor="middle">SendInput (mouse, keys)</text>
+<rect x="780" y="266" width="180" height="40" rx="8" fill="#2f1e38"/><text x="870" y="291" text-anchor="middle">Stuck-key guard</text>
+</g>
+<path id="p1" d="M240 140 C420 140 580 140 760 140" fill="none" stroke="#ff8fa3" stroke-width="3" marker-end="url(#ar)"/>
+<text x="500" y="118" text-anchor="middle" font-weight="600">UDP, port 47801</text>
+<text x="500" y="164" text-anchor="middle" fill="#c3b4cc">pointer motion and scroll, encrypted; a dropped packet is fine</text>
+<path d="M240 222 L760 222" fill="none" stroke="#ff8fa3" stroke-width="3" marker-end="url(#ar)"/>
+<text x="500" y="208" text-anchor="middle" font-weight="600">TCP + TLS 1.3, port 47800</text>
+<text x="500" y="246" text-anchor="middle" fill="#c3b4cc">clicks, keys, text, media, heartbeat, release-all</text>
+<path d="M760 94 L240 290" fill="none" stroke="#8f7aa8" stroke-width="1.6" stroke-dasharray="6 6" marker-end="url(#ag)"/>
+<text x="560" y="182" fill="#cbb9e4" font-size="12" transform="rotate(-20.5 560 182)">_rmouse._tcp mDNS advert</text>
+<circle r="6" fill="#ff8fa3" class="tok" style="offset-path:path('M240 140 C420 140 580 140 760 140')"/>
+<path d="M130 330 L130 370 L870 370 L870 330" fill="none" stroke="#8f7aa8" stroke-width="1.6" stroke-dasharray="4 6" marker-end="url(#ag)"/>
+<text x="500" y="362" text-anchor="middle" fill="#cbb9e4">Phase 3: Bluetooth HID mode. The phone appears as a standard mouse and keyboard, with no server.</text>
+</g>
+</svg>
+</div>
+<figcaption>Two channels: fast and lossy for motion, reliable for anything that has a "down" that must be matched by an "up". The server accepts only input events, never commands.</figcaption>
+</figure>
+</div></header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#research">Research</a><a href="#stack">Stack</a><a href="#security">Security</a><a href="#protocol">Protocol</a><a href="#windows">Windows input</a><a href="#android">Android</a><a href="#design">Screens</a><a href="#pc">PC app</a><a href="#roadmap">Roadmap</a><a href="#risks">Risks</a><a href="#sources">Sources</a>
+</nav>
+
+<section class="band" id="research"><div class="wrap">
+<h2>Every existing app uses the same pattern: a phone client and a small PC server on the same LAN</h2>
+<div class="grid3">
+<div class="card"><h3>Remote Mouse (commercial)</h3><p>Phone app plus a PC server on <code>TCP/UDP 1978</code>. A 2013 MIT student project reverse-engineered it and found keyboard and mouse commands sent over UDP. Its later CVEs are the reason this plan treats security as a first-class feature.</p></div>
+<div class="card"><h3>Unified Remote (commercial)</h3><p>A server with <code>TCP/UDP 9512</code> for control and <code>UDP 9511</code> for automatic discovery. It is built around many "remotes" (media, power, apps). That is a good model for adding feature tabs later.</p></div>
+<div class="card"><h3>Open-source references</h3><p><b>Mousedroid</b> (Android 9+, Windows and Linux server) and <b>TouchDroid/TouchServer</b> (C++/C# server) use the classic pattern. <b>remote-touchpad</b> skips the app: it serves a web page that you open by QR code. <b>Kontroller</b> uses Bluetooth HID with no server.</p></div>
+</div>
+<h3>What this tells us</h3>
+<ul>
+<li>A server on the PC is unavoidable for Wi-Fi control, because Android cannot move a Windows cursor on its own. Plan for the friction this adds: an installer, a firewall prompt, starting with Windows, and SmartScreen.</li>
+<li>Discovery is a pain point: Unified Remote's help pages are mostly about connection problems. Offer three paths: automatic discovery, a QR code and typing the IP address.</li>
+<li>Bluetooth HID (<code>BluetoothHidDevice</code>, Android 9 / API 28+) needs no server. However, some phone makers disable the profile, so it is an extra mode, not the main one.</li>
+<li>A browser-only client (like remote-touchpad) is a quick prototype path, but it has worse latency, no IME control and no haptics. Go native.</li>
+</ul>
+</div></section>
+
+<section class="band" id="stack" style="background:var(--deep)"><div class="wrap">
+<h2>Stack: Kotlin with Compose on the phone, .NET 8 in the tray</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Area</th><th>Choice</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Android UI</td><td>Kotlin, Jetpack Compose, minSdk 26 (28 for HID mode)</td><td>Full control of <code>MotionEvent</code>, including the batched historical samples; easy haptics</td></tr>
+<tr><td>Android networking</td><td>Kotlin coroutines, <code>SSLSocket</code> + <code>DatagramSocket</code>, <code>NsdManager</code></td><td>No heavy frameworks needed for two sockets</td></tr>
+<tr><td>QR scanning</td><td>Google code scanner (ML Kit)</td><td>No camera permission; the scanner UI is provided</td></tr>
+<tr><td>Secrets on phone</td><td>Android Keystore + encrypted prefs</td><td>Holds the pinned PC fingerprint and the device token</td></tr>
+<tr><td>PC server</td><td>C# .NET 8, WinForms <code>NotifyIcon</code> + one small WPF/WinForms window, Native AOT</td><td>Easy P/Invoke to <code>SendInput</code>; a single small exe</td></tr>
+<tr><td>PC discovery</td><td>Win32 <code>DnsServiceRegister</code> (Windows 10 1809+), or a managed mDNS library</td><td>Shows up in Android NSD with no extra port</td></tr>
+<tr><td>QR on PC</td><td>QRCoder (NuGet)</td><td>Encodes the IP, port, certificate fingerprint and a one-time token</td></tr>
+<tr><td>Installer</td><td>Inno Setup or MSIX; firewall rule for the <b>Private</b> profile only</td><td>Avoids the "allow on public networks" trap</td></tr>
+<tr><td>Repo</td><td><code>/android</code>, <code>/windows</code>, <code>/protocol</code> (spec + test vectors)</td><td>Both sides are tested against the same byte fixtures</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="security"><div class="wrap">
+<h2>Security: learn from Remote Mouse's critical CVEs</h2>
+<div class="grid2">
+<div>
+<p>Remote Mouse accepted crafted UDP packets without authentication and let them run code (<a href="https://tenable.com/cve/CVE-2021-27573">CVE-2021-27573</a>, CVSS 9.8). Replay attacks bypassed its password (<a href="https://tenable.com/cve/CVE-2021-27572">CVE-2021-27572</a>). It used a weak cipher, cleartext and a default password (<a href="https://www.rapid7.com/db/vulnerabilities/cve-2022-3365/">CVE-2022-3365</a>). Updates came over plain HTTP. Anyone on the same café Wi-Fi could take over the PC.</p>
+<h3>Rules for this app</h3>
+<ul>
+<li><b>No command channel.</b> The server only maps events to <code>SendInput</code>. "Shortcuts" are key combos, and any app launchers are defined on the PC side by ID only.</li>
+<li><b>Pair before anything works.</b> An unpaired device can only complete the pairing handshake.</li>
+<li><b>Encrypt and authenticate every packet</b>, including UDP motion. Use a per-session key and counters to block replays.</li>
+<li><b>Listen only where it is safe:</b> private network profile by default, and a "Pause control" switch in the tray.</li>
+<li><b>Signed updates over HTTPS</b>, and a code-signed exe.</li>
+</ul>
+</div>
+<div class="card">
+<h3>Pairing flow</h3>
+<p><b>QR path (preferred).</b> The PC shows a QR code containing <code>rmouse://192.168.1.24:47800?fp=SHA256&amp;t=one-time-token</code>. The phone opens TLS, checks that the server certificate matches <code>fp</code>, and sends <code>t</code>. The PC then issues a long-lived device token. The phone stores the fingerprint and token in its Keystore.</p>
+<p><b>Discovery path.</b> The phone finds the PC through mDNS and opens TLS on trust-on-first-use. Both screens show a 6-digit code derived from <code>SHA256(server cert ‖ client nonce)</code>. The user clicks <i>Allow</i> on the PC. This is the same idea as Bluetooth numeric comparison.</p>
+<p><b>Every connection afterwards:</b> the phone checks the pinned certificate and sends the device token. The PC sends a fresh random 32-byte UDP key over TLS. Revoking a device on the PC deletes its token.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="protocol" style="background:var(--deep)"><div class="wrap">
+<h2>Protocol: a few small binary messages and one rule (anything held down can be released)</h2>
+<div class="grid2">
+<div>
+<h3>TCP control frames</h3>
+<p><code>[u16 length][u8 type][payload]</code> inside TLS, with <code>TCP_NODELAY</code> on both ends.</p>
+<div class="scroll"><table>
+<thead><tr><th>Type</th><th>Message</th><th>Payload</th></tr></thead>
+<tbody>
+<tr><td>0x01</td><td>HELLO</td><td>protocol version, device id, name, capabilities</td></tr>
+<tr><td>0x02</td><td>BUTTON</td><td>L / R / M / X1 / X2, down or up</td></tr>
+<tr><td>0x03</td><td>KEY</td><td>scan code u16, extended flag, down or up</td></tr>
+<tr><td>0x04</td><td>TEXT</td><td>UTF-8 string (sent as Unicode input)</td></tr>
+<tr><td>0x05</td><td>MEDIA</td><td>play/pause, next, prev, vol±, mute</td></tr>
+<tr><td>0x06</td><td>COMBO</td><td>a list of keys, pressed and then released in reverse</td></tr>
+<tr><td>0x07</td><td>PING / PONG</td><td>timestamp, used for the latency display</td></tr>
+<tr><td>0x08</td><td>RELEASE_ALL</td><td>release every held button and key</td></tr>
+<tr><td>0x09</td><td>SESSION_KEY</td><td>server → phone: UDP key and session id</td></tr>
+<tr><td>0x0A</td><td>MOVE / SCROLL</td><td>fallback when UDP is blocked</td></tr>
+</tbody></table></div>
+</div>
+<div>
+<h3>UDP motion datagram</h3>
+<p><code>[u32 session][u64 counter][ChaCha20-Poly1305( u8 kind, i16 dx, i16 dy )][16-byte tag]</code>. That is about 33 bytes per packet.</p>
+<ul>
+<li>Deltas are in 1/16 px fixed point, so slow, precise movement keeps its sub-pixel remainder.</li>
+<li>The counter serves as the nonce. The server drops anything not newer than the last one it saw, because stale motion is useless.</li>
+<li>The phone sums deltas per frame and sends at most 120 packets a second.</li>
+<li>Scroll uses the same packet with <code>kind=2</code>. The server accumulates it toward <code>WHEEL_DELTA</code> (120) and passes smaller steps through for smooth scrolling.</li>
+</ul>
+<h3>Liveness</h3>
+<p>The phone pings once a second. If the PC hears nothing for 3 s, it runs <b>RELEASE_ALL</b>. This prevents a stuck Ctrl or a stuck drag when the phone sleeps mid-gesture. The phone also sends RELEASE_ALL when the app goes to the background.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="windows"><div class="wrap">
+<h2>Windows input: what SendInput can and can't reach</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Topic</th><th>Behaviour</th><th>Plan</th></tr></thead>
+<tbody>
+<tr><td>Pointer motion</td><td>Relative <code>SendInput</code> moves are subject to Windows mouse speed and "Enhance pointer precision". Combined with the phone's own curve, the pointer gets accelerated twice.</td><td>Default: read <code>GetCursorPos</code>, add the delta and send <code>ABSOLUTE | VIRTUALDESK</code>. A "Game mode" toggle sends relative moves for games that read raw input.</td></tr>
+<tr><td>Elevated windows</td><td>UIPI blocks input to apps running as administrator (Task Manager, installers).</td><td>Phase 4: <code>uiAccess=true</code> manifest, a signed exe, installed under Program Files. Until then, show a tray hint.</td></tr>
+<tr><td>Lock screen, UAC, Ctrl+Alt+Del</td><td>These run on the secure desktop, which a normal user app can't reach. Ctrl+Alt+Del can't be synthesised.</td><td>Out of scope for v1. A later option is a SYSTEM service with <code>SendSAS</code> plus a helper on the Winlogon desktop.</td></tr>
+<tr><td>Typing text</td><td>Virtual-key codes depend on the keyboard layout.</td><td>Send text as <code>KEYEVENTF_UNICODE</code>, and shortcuts as scan codes.</td></tr>
+<tr><td>Multi-monitor and DPI</td><td>Coordinates differ per monitor.</td><td>Make the server Per-Monitor-V2 DPI aware and clamp positions to the virtual screen.</td></tr>
+<tr><td>Media keys</td><td>These work as normal virtual keys.</td><td><code>VK_MEDIA_PLAY_PAUSE</code>, <code>VK_VOLUME_UP</code> and so on.</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="android" style="background:var(--deep)"><div class="wrap">
+<h2>Android: the touchpad must feel as good as a laptop trackpad</h2>
+<div class="grid2">
+<div>
+<h3>Gestures</h3>
+<div class="scroll"><table>
+<thead><tr><th>Gesture</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td>1-finger move</td><td>Move the pointer, with an acceleration curve</td></tr>
+<tr><td>1-finger tap</td><td>Left click (under 180 ms and under 8 dp of movement)</td></tr>
+<tr><td>2-finger tap</td><td>Right click</td></tr>
+<tr><td>3-finger tap</td><td>Middle click</td></tr>
+<tr><td>Double-tap and hold, then move</td><td>Drag (left button held until lift)</td></tr>
+<tr><td>2-finger drag</td><td>Scroll, with inertia after flinging</td></tr>
+<tr><td>Pinch</td><td>Zoom (Ctrl + wheel)</td></tr>
+<tr><td>3-finger swipe up / sideways</td><td>Task View / switch apps (Win+Tab, Alt+Tab)</td></tr>
+<tr><td>Right edge strip</td><td>Precision scroll for one-handed use</td></tr>
+</tbody></table></div>
+</div>
+<div>
+<h3>Making it feel fast</h3>
+<ul>
+<li>Read <code>MotionEvent</code> historical samples, sum them each frame and send one packet per vsync.</li>
+<li>Use a velocity-based gain. Slow movement stays close to 1:1 for precision, and fast flicks cross the screen. Sensitivity and acceleration are user sliders.</li>
+<li>Take a <code>WifiLock</code> with <code>WIFI_MODE_FULL_LOW_LATENCY</code> (Android 10+) while the pad is open. Wi-Fi power-save otherwise adds 100 ms+ spikes.</li>
+<li>Keep the screen on while the pad is visible. Give a short haptic tick on each click.</li>
+<li>Show round-trip latency in the top bar. Users then blame the right thing.</li>
+</ul>
+<h3>Keyboard</h3>
+<ul>
+<li>Use a hidden input field with a custom <code>InputConnection</code>. Gboard and SwiftKey send <i>composing text</i>, not key events. Diff the committed text and send the changes as TEXT, and send Backspace and Enter as KEY.</li>
+<li>Add a modifier row (Esc, Tab, Ctrl, Alt, Win, arrows, F-keys). A tap makes a modifier sticky for one key; a long press locks it.</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="design"><div class="wrap">
+<h2>Phone screens: connect, pair, then the touchpad fills the screen</h2>
+<div class="navb"><button type="button" id="prev" aria-label="Previous screen">←</button><button type="button" id="next" aria-label="Next screen">→</button></div>
+<div class="strip" id="strip" tabindex="0" aria-label="Phone screen mockups">
+
+<div class="shot"><div class="phone"><div class="scr">
+<div class="sb"><span>9:41</span><span>Wi-Fi ▮▮▮</span></div>
+<div class="ap">Pick a computer</div>
+<div class="sec">On this network</div>
+<div class="row"><div><b>DESKTOP-STUDIO</b><small>192.168.1.24 · last used today</small></div><span class="pill">Paired</span></div>
+<div class="row"><div><b>LAPTOP-WORK</b><small>192.168.1.40</small></div><span class="pill n">New</span></div>
+<div class="sec">Not listed?</div>
+<div class="btn">Scan QR code from PC</div>
+<div class="btn o">Enter address</div>
+<div style="flex:1"></div>
+<div class="sec" style="text-align:center">Install the PC app first</div>
+</div></div><h3>1 · Connect</h3><p>Lists PCs found through mDNS, with paired ones first. A tap on a paired PC reconnects instantly. The QR code and manual address are fallbacks.</p></div>
+
+<div class="shot"><div class="phone"><div class="scr">
+<div class="sb"><span>9:41</span><span>Wi-Fi ▮▮▮</span></div>
+<div class="ap">Pair with LAPTOP-WORK</div>
+<p style="padding:0 16px;color:#6e6577;font-size:13px">Check that your PC shows the same code, then click Allow there.</p>
+<div class="code">482 913</div>
+<p style="text-align:center;color:#6e6577;font-size:12px">Waiting for the PC…</p>
+<div style="flex:1"></div>
+<div class="btn o">Cancel</div>
+<div style="height:10px"></div>
+</div></div><h3>2 · Pair</h3><p>Numeric comparison for discovered PCs. The QR path skips this screen because the fingerprint is already in the code.</p></div>
+
+<div class="shot"><div class="phone"><div class="scr">
+<div class="sb"><span>9:41</span><span>Wi-Fi ▮▮▮</span></div>
+<div class="top"><span>DESKTOP-STUDIO ▾</span><span class="lat">● 6 ms</span></div>
+<div class="pad">
+<svg width="100%" height="100%" style="position:absolute;inset:0" aria-hidden="true"><path d="M60 300 C90 250 130 230 170 170" stroke="#ff8fa3" stroke-opacity=".5" stroke-width="10" stroke-linecap="round" fill="none"/><circle cx="170" cy="170" r="20" fill="#ff8fa3" fill-opacity=".25" stroke="#ff8fa3" stroke-opacity=".6"/></svg>
+<div class="sstrip"></div>
+<div class="hint">Tap to click · two fingers to scroll</div>
+</div>
+<div class="mb"><div></div><div></div></div>
+<div class="tabs"><span class="on">Pad</span><span>Keys</span><span>Media</span><span>More</span></div>
+</div></div><h3>3 · Touchpad</h3><p>The main screen. The pad gets every spare pixel. Optional left and right buttons sit at the bottom for people who prefer them. The PC name switches computers. The latency dot turns amber above 30 ms.</p></div>
+
+<div class="shot"><div class="phone"><div class="scr">
+<div class="sb"><span>9:41</span><span>Wi-Fi ▮▮▮</span></div>
+<div class="top"><span>DESKTOP-STUDIO ▾</span><span class="lat">● 7 ms</span></div>
+<div class="pad" style="flex:0 0 150px"><div class="sstrip"></div></div>
+<div class="mods"><span>Esc</span><span>Tab</span><span class="on">Ctrl</span><span>Alt</span><span>Win</span><span>←</span><span>→</span><span>Fn</span></div>
+<div style="flex:1"></div>
+<div class="kb">
+<div class="kr"><i>q</i><i>w</i><i>e</i><i>r</i><i>t</i><i>y</i><i>u</i><i>i</i><i>o</i><i>p</i></div>
+<div class="kr"><i>a</i><i>s</i><i>d</i><i>f</i><i>g</i><i>h</i><i>j</i><i>k</i><i>l</i></div>
+<div class="kr"><i class="w">⇧</i><i>z</i><i>x</i><i>c</i><i>v</i><i>b</i><i>n</i><i class="w">⌫</i></div>
+<div class="kr"><i class="w">123</i><i class="sp">space</i><i class="w">↵</i></div>
+<div class="ime">the phone's own keyboard (Gboard, SwiftKey…)</div>
+</div>
+</div></div><h3>4 · Keys</h3><p>A small pad stays above the keyboard so you can click into a field while typing. Ctrl is shown latched: the next key becomes Ctrl+key.</p></div>
+
+<div class="shot"><div class="phone"><div class="scr">
+<div class="sb"><span>9:41</span><span>Wi-Fi ▮▮▮</span></div>
+<div class="top"><span>DESKTOP-STUDIO ▾</span><span class="lat">● 6 ms</span></div>
+<div class="media">
+<svg width="210" height="90" viewBox="0 0 210 90" aria-hidden="true"><g fill="#2a1a33"><path d="M20 45 L48 27 L48 63z"/><rect x="14" y="27" width="5" height="36"/><circle cx="105" cy="45" r="42"/><path d="M190 45 L162 27 L162 63z"/><rect x="191" y="27" width="5" height="36"/></g><g fill="#fff"><rect x="92" y="28" width="9" height="34" rx="2"/><rect x="109" y="28" width="9" height="34" rx="2"/></g></svg>
+<div class="vol"></div>
+<div style="font-size:12px;color:#6e6577">Volume 62 · hardware buttons also work</div>
+</div>
+<div class="sec">Presentation</div>
+<div class="mb" style="grid-template-columns:1fr 1fr 1fr"><div style="display:grid;place-items:center;font-weight:600">◀ Prev</div><div style="display:grid;place-items:center;font-weight:600">Black</div><div style="display:grid;place-items:center;font-weight:600">Next ▶</div></div>
+<div class="tabs"><span>Pad</span><span>Keys</span><span class="on">Media</span><span>More</span></div>
+</div></div><h3>5 · Media</h3><p>Big targets you can hit without looking. Presentation keys send PgUp, PgDn and B, which work in PowerPoint and most PDF viewers.</p></div>
+
+<div class="shot"><div class="phone"><div class="scr">
+<div class="sb"><span>9:41</span><span>Wi-Fi ▮▮▮</span></div>
+<div class="ap">Touchpad settings</div>
+<div class="set"><label>Sensitivity<span>1.4×</span></label><div class="bar"><b style="width:55%"></b></div></div>
+<div class="set"><label>Acceleration<span>Medium</span></label><div class="bar"><b style="width:50%"></b></div></div>
+<div class="set"><label>Scroll speed<span>1.0×</span></label><div class="bar"><b style="width:40%"></b></div></div>
+<div class="set" style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px">Natural scrolling</b><span class="sw"></span></div>
+<div class="set" style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px">Tap to click</b><span class="sw"></span></div>
+<div class="set" style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px">Show mouse buttons</b><span class="sw off"></span></div>
+<div class="set" style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px">Game mode (raw relative)</b><span class="sw off"></span></div>
+<div class="set" style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px">Haptics</b><span class="sw"></span></div>
+</div></div><h3>6 · Settings</h3><p>Settings are saved per paired PC, because a 4K desktop and a laptop need different sensitivity.</p></div>
+
+</div>
+<p class="note">The device names, IP addresses, code and latency figures in these mockups are sample values.</p>
+</div></section>
+
+<section class="band" id="pc" style="background:var(--deep)"><div class="wrap">
+<h2>PC app: lives in the tray and shows a window only to pair</h2>
+<div class="grid2">
+<div>
+<div class="win">
+<div class="tb"><span>Remote Mouse · Add a phone</span><span>✕</span></div>
+<div class="bd">
+<svg class="qr" viewBox="0 0 25 25" aria-label="Sample QR code" shape-rendering="crispEdges" id="qr"></svg>
+<div><b style="font-size:15px">Scan with the phone app</b><p style="color:#444;margin:6px 0 10px;font-size:13px">Or pick <b>DESKTOP-STUDIO</b> in the app's list and check this code:</p><div style="font:300 28px/1 'Inter Tight',sans-serif;letter-spacing:.08em;margin-bottom:12px">482 913</div><span class="wb">Allow</span><span class="wb s">Deny</span></div>
+</div>
+</div>
+<p class="note" style="margin-top:10px">The QR code is a decorative sample, not a real code.</p>
+</div>
+<div>
+<div class="menu">
+<div class="st">Connected: Pixel 8</div>
+<div class="g">192.168.1.24 · 6 ms</div>
+<hr>
+<div>Pause control</div>
+<div>Add a phone…</div>
+<div>Paired devices (2)…</div>
+<hr>
+<div>Start with Windows ✓</div>
+<div>Settings…</div>
+<div>Quit</div>
+</div>
+<ul style="margin-top:16px">
+<li>A tray icon shows the state: idle, connected or paused.</li>
+<li>A toast appears on the first connection of each session, so you always know when a phone is controlling the PC.</li>
+<li>From Paired devices you can rename or revoke a phone.</li>
+<li>Pause control is also bound to a global hotkey.</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="roadmap"><div class="wrap">
+<h2>Roadmap: prove the latency first, then add features</h2>
+<div class="phase"><div><h3>Phase 0</h3><small>Spike, about 1 week</small></div><div>A console server that reads plain TCP and calls <code>SendInput</code>. A bare Compose screen sends deltas. Measure the feel and latency on your own Wi-Fi. If it feels laggy here, fix it before building more.</div></div>
+<div class="phase"><div><h3>Phase 1 · MVP</h3><small>About 3–4 weeks</small></div><div>Tray app, mDNS discovery and QR pairing, TLS, the touchpad with all gestures, the keyboard with the modifier row, settings, heartbeat and RELEASE_ALL. Plus an installer with a firewall rule for the private profile.</div></div>
+<div class="phase"><div><h3>Phase 2</h3><small>About 2–3 weeks</small></div><div>The encrypted UDP motion channel, the media and presentation tab, multiple PCs, a latency display, start with Windows, a code-signed build and Play Store release (target SDK, Data safety form).</div></div>
+<div class="phase"><div><h3>Phase 3</h3><small>Optional</small></div><div>Bluetooth HID mode (no server), clipboard sync, custom shortcut buttons, landscape and tablet layouts.</div></div>
+<div class="phase"><div><h3>Phase 4</h3><small>Hard</small></div><div><code>uiAccess</code> for elevated windows. A service for the lock screen and UAC prompts, but only if users really need it.</div></div>
+</div></section>
+
+<section class="band" id="risks" style="background:var(--deep)"><div class="wrap">
+<h2>Risks and how to test them</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Risk</th><th>Test</th></tr></thead>
+<tbody>
+<tr><td>Laggy or jittery pointer</td><td>Log the time from touch to send on the phone and from receive to inject on the PC. Test on 2.4 GHz and 5 GHz, and with the phone screen dimmed.</td></tr>
+<tr><td>Stuck keys or buttons</td><td>Kill the app mid-drag and mid-Ctrl, and toggle airplane mode. The PC must release everything within 3 s.</td></tr>
+<tr><td>IME quirks</td><td>Test Gboard, SwiftKey and Samsung Keyboard; autocorrect replacing a word; emoji; Cyrillic and other non-Latin text.</td></tr>
+<tr><td>PC not discovered</td><td>Try guest networks with client isolation, VPN on, a Public network profile and a router that blocks multicast. The QR and IP fallbacks must work in all of these.</td></tr>
+<tr><td>Strangers on the same Wi-Fi</td><td>Replay captured UDP, connect without a token and fuzz the frame parser. Every case must be rejected silently.</td></tr>
+<tr><td>Multi-monitor and DPI</td><td>Use 100% + 150% mixed monitors and negative virtual-screen coordinates (a monitor on the left).</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="sources"><div class="wrap">
+<h2>Sources</h2>
+<ul class="src">
+<li><a href="https://remotemouse.net/faq">Remote Mouse FAQ</a> (TCP/UDP 1978) and the <a href="https://css.csail.mit.edu/6.566/2013/projects/awu92-predrag-andresr-pwh.pdf">2013 MIT security project</a></li>
+<li><a href="https://help.unifiedremote.com/article/8-troubleshoot-connection-problems">Unified Remote connection troubleshooting</a> (ports 9511/9512)</li>
+<li><a href="https://tenable.com/cve/CVE-2021-27573">CVE-2021-27573</a>, <a href="https://tenable.com/cve/CVE-2021-27572">CVE-2021-27572</a>, <a href="https://www.rapid7.com/db/vulnerabilities/cve-2022-3365/">CVE-2022-3365</a>, <a href="https://portswigger.net/daily-swig/remote-mouse-mobile-app-contains-raft-of-zero-day-rce-vulnerabilities">PortSwigger write-up</a></li>
+<li><a href="https://github.com/darusc/Mousedroid">Mousedroid</a>, <a href="https://www.github.com/Akshayaap/TouchServer">TouchServer</a>, <a href="https://github.com/Unrud/remote-touchpad">remote-touchpad</a>, <a href="https://github.com/mkyybx/Kontroller">Kontroller</a></li>
+<li><a href="https://developer.android.com/reference/android/bluetooth/BluetoothHidDevice">Android BluetoothHidDevice reference</a></li>
+</ul>
+<p class="note">The Windows notes (SendInput acceleration, UIPI, the secure desktop) come from Microsoft's Win32 documentation as I know it; check them during the Phase 0 spike. "Remote Mouse" in the PC mockup is a placeholder title; pick your own app name, because Remote Mouse is an existing product.</p>
+</div></section>
+
+<script>
+{
+const strip=document.getElementById('strip');
+const step=()=>{const s=strip.querySelector('.shot');return s?s.offsetWidth+22:280};
+document.getElementById('prev').addEventListener('click',()=>strip.scrollBy({left:-step(),behavior:'smooth'}));
+document.getElementById('next').addEventListener('click',()=>strip.scrollBy({left:step(),behavior:'smooth'}));
+strip.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();strip.scrollBy({left:step(),behavior:'smooth'})}if(e.key==='ArrowLeft'){e.preventDefault();strip.scrollBy({left:-step(),behavior:'smooth'})}});
+const qr=document.getElementById('qr');
+let s=42,cells='';
+const rnd=()=>(s=s*16807%2147483647)/2147483647;
+const finder=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7" fill="#000"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3" fill="#000"/>`;
+for(let y=0;y<25;y++)for(let x=0;x<25;x++){const inF=(x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16);if(!inF&&rnd()>.52)cells+=`<rect x="${x}" y="${y}" width="1" height="1" fill="#000"/>`}
+qr.innerHTML=`<rect width="25" height="25" fill="#fff"/>`+cells+finder(0,0)+finder(18,0)+finder(0,18);
+}
+</script>
+</body>
+</html>

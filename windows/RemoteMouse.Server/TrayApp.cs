@@ -24,6 +24,7 @@ public sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _pause = new("Pause control") { CheckOnClick = true };
     private readonly ToolStripMenuItem _autostart = new("Start with Windows") { CheckOnClick = true };
     private readonly Icon _idle = TrayIcons.Idle(), _connected = TrayIcons.Connected(), _paused = TrayIcons.Paused();
+    private MdnsAdvertiser? _mdns;
     private PairForm? _pairForm;
     private DevicesForm? _devicesForm;
 
@@ -65,6 +66,10 @@ public sealed class TrayApp : ApplicationContext
             Quit();
             return;
         }
+        // Let phones on the network find this PC by name. If Windows refuses, the QR code and typed address still work.
+        _mdns = new MdnsAdvertiser(Environment.MachineName, RemoteControlServer.DefaultTcpPort, CertificateStore.Fingerprint(_cert));
+        _mdns.Start();
+
         Refresh();
         if (_devices.List().Count == 0) ShowPairForm();              // first run: go straight to pairing
     }
@@ -103,6 +108,7 @@ public sealed class TrayApp : ApplicationContext
     private void Quit()
     {
         _tray.Visible = false;
+        _mdns?.Dispose();
         _server.Dispose();
         _tray.Dispose();
         ExitThread();
