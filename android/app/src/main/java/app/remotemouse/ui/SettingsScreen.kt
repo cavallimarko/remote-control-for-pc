@@ -19,10 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.remotemouse.Graph
+import app.remotemouse.Session
 import app.remotemouse.input.PadSettings
 
 @Composable
-fun SettingsScreen(graph: Graph, pcName: String) {
+fun SettingsScreen(graph: Graph, session: Session) {
+    val pcName = session.name
     val s by graph.settings.settings.collectAsStateWithLifecycle()
     val data by graph.data.collectAsStateWithLifecycle()
     fun update(change: (PadSettings) -> PadSettings) = graph.settings.update(change)
@@ -37,11 +39,11 @@ fun SettingsScreen(graph: Graph, pcName: String) {
         Toggle("Edge scrolling", "Drag one finger along the right edge of the pad", s.edgeScroll) { v -> update { it.copy(edgeScroll = v) } }
         Toggle("Haptic feedback", null, s.haptics) { v -> update { it.copy(haptics = v) } }
 
-        val pc = data.pcs.firstOrNull { it.name == pcName }
+        val pc = if (session.bluetooth) null else data.pcs.firstOrNull { it.name == pcName }
         OutlinedButton(
-            onClick = { if (pc != null) graph.forget(pc.fingerprint) else graph.client.disconnect() },
+            onClick = { if (pc != null) graph.forget(pc.fingerprint) else session.disconnect() },
             Modifier.fillMaxWidth().padding(top = 16.dp),
-        ) { Text("Forget $pcName") }
+        ) { Text(if (session.bluetooth) "Disconnect from $pcName" else "Forget $pcName") }
     }
 }
 

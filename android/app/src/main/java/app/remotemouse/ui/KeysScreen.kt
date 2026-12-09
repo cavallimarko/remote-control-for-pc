@@ -48,11 +48,11 @@ import app.remotemouse.input.Mod
 import app.remotemouse.input.ModState
 import app.remotemouse.input.PadSettings
 import app.remotemouse.input.TextMirror
-import app.remotemouse.net.RemoteClient
+import app.remotemouse.input.PcInput
 import app.remotemouse.protocol.KeyStroke
 
 @Composable
-fun KeysScreen(client: RemoteClient, kb: KeyboardController, settings: PadSettings) {
+fun KeysScreen(client: PcInput, kb: KeyboardController, settings: PadSettings) {
     val mods by kb.mods.collectAsStateWithLifecycle()
     var field by remember { mutableStateOf(TextFieldValue("")) }
     val focus = remember { FocusRequester() }

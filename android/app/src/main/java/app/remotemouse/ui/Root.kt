@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.remotemouse.bluetooth.BtState
 import app.remotemouse.discovery.Discovery
 import app.remotemouse.net.ConnectionState
 import app.remotemouse.net.PairingLink
@@ -50,12 +51,20 @@ import app.remotemouse.Graph
 @Composable
 fun Root(graph: Graph) {
     val state by graph.client.state.collectAsStateWithLifecycle()
+    val bt by graph.bluetooth.state.collectAsStateWithLifecycle()
+    var showBluetooth by remember { mutableStateOf(false) }
     val connected = state as? ConnectionState.Connected
-    if (connected != null) MainScreen(graph, connected.pcName) else ConnectScreen(graph, state)
+    val btConnected = bt as? BtState.Connected
+    when {
+        connected != null -> MainScreen(graph, remember(connected.pcName) { graph.wifiSession(connected.pcName) })
+        btConnected != null -> MainScreen(graph, remember(btConnected.name) { graph.bluetoothSession(btConnected.name) })
+        showBluetooth -> BluetoothScreen(graph, onBack = { graph.bluetooth.stop(); showBluetooth = false })
+        else -> ConnectScreen(graph, state, onBluetooth = { showBluetooth = true })
+    }
 }
 
 @Composable
-private fun ConnectScreen(graph: Graph, state: ConnectionState) {
+private fun ConnectScreen(graph: Graph, state: ConnectionState, onBluetooth: () -> Unit) {
     val data by graph.data.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showAddress by remember { mutableStateOf(false) }
@@ -118,6 +127,7 @@ private fun ConnectScreen(graph: Graph, state: ConnectionState) {
                     ) { Text("Scan QR code from PC") }
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { showAddress = true }, Modifier.fillMaxWidth().height(52.dp)) { Text("Enter address") }
+                    TextButton(onClick = onBluetooth, Modifier.fillMaxWidth()) { Text("No PC software? Use Bluetooth instead") }
                 }
             }
         }

@@ -9,7 +9,10 @@ import app.remotemouse.data.SettingsStore
 import app.remotemouse.discovery.DiscoveredPc
 import app.remotemouse.discovery.Discovery
 import app.remotemouse.discovery.PcDiscovery
+import app.remotemouse.bluetooth.BtHidController
+import app.remotemouse.input.PcInput
 import app.remotemouse.net.RemoteClient
+import kotlinx.coroutines.launch
 import app.remotemouse.net.Target
 import app.remotemouse.protocol.Hex
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +31,16 @@ class RemoteMouseApp : Application() {
     }
 }
 
+/** What the main screen drives: a Wi-Fi connection or a Bluetooth one. */
+class Session(
+    val name: String,
+    val input: PcInput,
+    val latencyMs: StateFlow<Int>,
+    val note: StateFlow<String>,
+    val bluetooth: Boolean,
+    val disconnect: () -> Unit,
+)
+
 /** The few long-lived objects the screens share. */
 class Graph(app: Application) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -38,6 +51,23 @@ class Graph(app: Application) {
     val settings = SettingsStore(app)
     val discovery = PcDiscovery(app)
     val client = RemoteClient(scope, Build.MODEL ?: "Android phone")
+    val bluetooth = BtHidController(app, scope)
+    private val wifiNote = MutableStateFlow("")
+
+    init {
+        scope.launch { client.transport.collect { wifiNote.value = if (it == RemoteClient.Transport.Tcp) "TCP" else "" } }
+    }
+
+    /** The Wi-Fi connection as a session for the main screen. */
+    fun wifiSession(pcName: String) = Session(
+        name = pcName, input = client, latencyMs = client.latencyMs, bluetooth = false, disconnect = client::disconnect,
+        note = wifiNote,
+    )
+
+    fun bluetoothSession(pcName: String) = Session(
+        name = pcName, input = bluetooth, latencyMs = bluetooth.latencyMs, bluetooth = true, disconnect = bluetooth::disconnect,
+        note = MutableStateFlow("Bluetooth"),
+    )
     val data: StateFlow<AppData> = _data
 
     fun connect(pc: SavedPc) = begin(Target.Saved(pc))

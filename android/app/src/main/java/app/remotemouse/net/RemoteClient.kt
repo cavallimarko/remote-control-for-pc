@@ -1,7 +1,7 @@
 package app.remotemouse.net
 
 import app.remotemouse.data.SavedPc
-import app.remotemouse.input.InputSink
+import app.remotemouse.input.PcInput
 import app.remotemouse.input.MotionAccumulator
 import app.remotemouse.protocol.Frame
 import app.remotemouse.protocol.FrameCodec
@@ -74,7 +74,7 @@ class RemoteClient(
     private val scope: CoroutineScope,
     private val deviceName: String,
     private val udpPort: Int = UDP_PORT,
-) : InputSink {
+) : PcInput {
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Idle)
     val state: StateFlow<ConnectionState> = _state
 
@@ -110,9 +110,9 @@ class RemoteClient(
 
     private fun send(frame: ByteArray) { if (connected) queue?.trySend(frame) }
 
-    fun button(button: MouseButton, down: Boolean) = send(Messages.button(button, down))
-    fun click(button: MouseButton) { button(button, true); button(button, false) }
-    fun key(key: KeyStroke) = send(Messages.key(key))
+    override fun button(button: MouseButton, down: Boolean) = send(Messages.button(button, down))
+    override fun click(button: MouseButton) { button(button, true); button(button, false) }
+    override fun key(key: KeyStroke) = send(Messages.key(key))
     override fun combo(keys: List<KeyStroke>) = send(Messages.combo(keys))
     override fun text(text: String) {
         // One frame holds at most MAX_TEXT_BYTES; split long pastes on character boundaries.
@@ -124,10 +124,10 @@ class RemoteClient(
             rest = rest.substring(n)
         }
     }
-    fun media(key: MediaKey) = send(Messages.media(key))
-    fun releaseAll() = send(Messages.releaseAll())
-    fun addMove(dxPx: Float, dyPx: Float) { if (connected) motion.addMove(dxPx, dyPx) }
-    fun addScroll(horizontal: Float, vertical: Float) { if (connected) motion.addScroll(horizontal, vertical) }
+    override fun media(key: MediaKey) = send(Messages.media(key))
+    override fun releaseAll() = send(Messages.releaseAll())
+    override fun addMove(dxPx: Float, dyPx: Float) { if (connected) motion.addMove(dxPx, dyPx) }
+    override fun addScroll(horizontal: Float, vertical: Float) { if (connected) motion.addScroll(horizontal, vertical) }
 
     // ---- connection ----
 

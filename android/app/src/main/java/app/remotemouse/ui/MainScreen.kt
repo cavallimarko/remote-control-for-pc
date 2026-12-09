@@ -34,7 +34,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.remotemouse.net.RemoteClient
+import app.remotemouse.Session
 import app.remotemouse.Graph
 import app.remotemouse.input.KeyboardController
 
@@ -43,11 +43,12 @@ private enum class Tab(val label: String, val glyph: String) {
 }
 
 @Composable
-fun MainScreen(graph: Graph, pcName: String) {
-    val client = graph.client
+fun MainScreen(graph: Graph, session: Session) {
+    val client = session.input
+    val pcName = session.name
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    val latency by client.latencyMs.collectAsStateWithLifecycle()
-    val transport by client.transport.collectAsStateWithLifecycle()
+    val latency by session.latencyMs.collectAsStateWithLifecycle()
+    val note by session.note.collectAsStateWithLifecycle()
     var tab by remember { mutableIntStateOf(0) }
     val keyboard = remember(client) { KeyboardController(client) }
     val context = LocalContext.current
@@ -75,11 +76,11 @@ fun MainScreen(graph: Graph, pcName: String) {
                 Box(Modifier.size(9.dp).clip(CircleShape).background(latencyColor(latency)))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    (if (latency >= 0) "$latency ms" else "…") + if (transport == RemoteClient.Transport.Tcp) " · TCP" else "",
+                    listOfNotNull(if (latency >= 0) "$latency ms" else if (session.bluetooth) null else "…", note.ifEmpty { null }).joinToString(" · "),
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { client.disconnect() }) { Text("Disconnect") }
+                TextButton(onClick = session.disconnect) { Text("Disconnect") }
             }
         },
         bottomBar = {
@@ -95,7 +96,7 @@ fun MainScreen(graph: Graph, pcName: String) {
                 Tab.Pad -> TouchPad(client, settings, Modifier.fillMaxSize().padding(bottom = 8.dp))
                 Tab.Keys -> KeysScreen(client, keyboard, settings)
                 Tab.Media -> MediaScreen(client, keyboard)
-                Tab.Settings -> SettingsScreen(graph, pcName)
+                Tab.Settings -> SettingsScreen(graph, session)
             }
         }
     }

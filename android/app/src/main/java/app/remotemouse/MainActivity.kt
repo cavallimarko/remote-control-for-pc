@@ -21,5 +21,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         graph.client.releaseAll()          // never leave a key or button held on the PC when the app goes away
+        graph.bluetooth.releaseAll()
     }
 }

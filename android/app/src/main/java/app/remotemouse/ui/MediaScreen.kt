@@ -20,11 +20,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.remotemouse.input.Keys
 import app.remotemouse.input.KeyboardController
-import app.remotemouse.net.RemoteClient
+import app.remotemouse.input.PcInput
 import app.remotemouse.protocol.MediaKey
 
 @Composable
-fun MediaScreen(client: RemoteClient, kb: KeyboardController) {
+fun MediaScreen(client: PcInput, kb: KeyboardController) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Heading("Media")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

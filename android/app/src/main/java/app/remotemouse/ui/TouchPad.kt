@@ -39,12 +39,12 @@ import app.remotemouse.input.GestureEngine
 import app.remotemouse.input.PadEvent
 import app.remotemouse.input.PadSettings
 import app.remotemouse.input.SwipeActions
-import app.remotemouse.net.RemoteClient
+import app.remotemouse.input.PcInput
 import app.remotemouse.protocol.MouseButton
 
 /** The touch surface. All gesture logic lives in [GestureEngine]; this only feeds it touches and forwards its results. */
 @Composable
-fun TouchPad(client: RemoteClient, settings: PadSettings, modifier: Modifier = Modifier) {
+fun TouchPad(client: PcInput, settings: PadSettings, modifier: Modifier = Modifier) {
     val density = LocalDensity.current.density
     val view = LocalView.current
     val current by rememberUpdatedState(settings)
@@ -121,7 +121,7 @@ fun TouchPad(client: RemoteClient, settings: PadSettings, modifier: Modifier = M
 }
 
 @Composable
-private fun MouseButtonKey(label: String, button: MouseButton, client: RemoteClient, modifier: Modifier) {
+private fun MouseButtonKey(label: String, button: MouseButton, client: PcInput, modifier: Modifier) {
     val view = LocalView.current
     Box(
         modifier
