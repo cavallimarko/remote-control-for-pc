@@ -1,0 +1,36 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall">
+  <Package Name="Remote Mouse" Manufacturer="Remote Mouse" Version="0.1.0" UpgradeCode="6f1c5a3e-3a52-4f0e-9d63-2b7b1d0c8a11"
+           Scope="perMachine" InstallerVersion="500" Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Remote Mouse is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="app.ico" SourceFile="..\RemoteMouse.Server\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="app.ico" />
+    <Property Id="ARPCOMMENTS" Value="Use your Android phone as a touchpad and keyboard for this PC." />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Remote Mouse">
+        <Component Id="ServerExe" Guid="*">
+          <File Id="RemoteMouseExe" Source="$(PublishDir)RemoteMouse.Server.exe" KeyPath="yes">
+            <!-- Only the local network, and only the Private profile: the app never listens for strangers on public Wi-Fi. -->
+            <fw:FirewallException Id="FwTcp" Name="Remote Mouse (control)" Protocol="tcp" Port="47800" Scope="localSubnet" Profile="private" IgnoreFailure="no" />
+            <fw:FirewallException Id="FwUdp" Name="Remote Mouse (motion)" Protocol="udp" Port="47801" Scope="localSubnet" Profile="private" IgnoreFailure="no" />
+          </File>
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="*">
+        <Shortcut Id="StartShortcut" Name="Remote Mouse" Description="Use your phone as a touchpad"
+                  Target="[INSTALLFOLDER]RemoteMouse.Server.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\RemoteMouse\Installer" Name="StartShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="Remote Mouse" Level="1">
+      <ComponentRef Id="ServerExe" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Package>
+</Wix>

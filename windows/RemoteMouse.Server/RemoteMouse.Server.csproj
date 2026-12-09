@@ -9,6 +9,8 @@
     <ApplicationHighDPIMode>PerMonitorV2</ApplicationHighDPIMode>
     <AssemblyName>RemoteMouse.Server</AssemblyName>
     <RootNamespace>RemoteMouse.Server</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 

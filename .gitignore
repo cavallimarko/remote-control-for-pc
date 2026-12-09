@@ -9,3 +9,4 @@ local.properties
 *.apk
 *.aab
 .DS_Store
+windows/artifacts/

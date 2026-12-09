@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- mouse body -->
+    <path android:fillColor="#FF8FA3"
+        android:pathData="M54,29c-9.4,0 -17,7.6 -17,17v16c0,9.4 7.6,17 17,17s17,-7.6 17,-17v-16c0,-9.4 -7.6,-17 -17,-17z" />
+    <!-- button split and wheel -->
+    <path android:strokeColor="#2A1D33" android:strokeWidth="2.6" android:strokeLineCap="round"
+        android:pathData="M37,49h34M54,31v18" />
+    <path android:fillColor="#2A1D33" android:pathData="M52,36h4v8h-4z" />
+</vector>
