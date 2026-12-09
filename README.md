@@ -62,11 +62,14 @@ Checked by running it:
 * Gesture engine, keyboard and text handling, discovery matching, the Bluetooth HID descriptor and key tables: 78 JVM unit tests.
 * mDNS announcement, answered by a real multicast query (`--selftest-mdns`), also from the published single-file build.
 * The MSI builds and its firewall, shortcut and version tables are correct (read-only inspection).
+* The Android app on an Android 15 emulator (loopback dev server, no real pointer moved): it launches without crashing; pairing through the address dialog and the approval code; reconnecting from the saved PC after an app restart (encrypted storage); a tap, a drag and an edge drag arrive as a click, pointer movement and scroll; typing and Backspace arrive; the Pad, Keys and Settings screens render; the TCP fallback engages (the emulator cannot forward UDP); and the Bluetooth screen registers the HID service with the emulator's Bluetooth stack and reaches its ready state.
 
-Written and compiling, but never run on a device or installed:
+Never run on a physical phone, a real network or an installed copy:
 
-* The Compose screens and the tray window (pairing, device list). Layout and touch feel are unseen; the sensitivity constants in `GestureEngine.kt` are first guesses.
-* Phone-side discovery (`NsdManager`) and Bluetooth mode (`BtHidController`): they talk to the Android Bluetooth and network stacks, which unit tests cannot reach. Some phones and routers behave differently (multicast filtering, Bluetooth HID support varies by vendor).
+* Touch feel on a real screen with real fingers: the sensitivity constants in `GestureEngine.kt` are first guesses, and multi-finger gestures (two-finger scroll, three-finger swipes) were only unit-tested, not driven on a screen. The Media tab was not opened.
+* The tray window (pairing, device list).
+* Phone-side discovery (`NsdManager`): an emulator has no mDNS peers. Some routers filter multicast between devices.
+* Actually connecting over Bluetooth to a PC (`BtHidController`): the emulator has no host to connect to, and Bluetooth HID support varies by phone vendor.
 * The MSI installing, and the uiAccess build starting.
 
 Not done:
