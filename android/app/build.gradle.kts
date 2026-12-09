@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "app.remotemouse"
+    namespace = "app.remotecontrolforpc"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.remotemouse"
+        applicationId = "app.remotecontrolforpc"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

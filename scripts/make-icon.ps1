@@ -1,7 +1,7 @@
-# Generates windows/RemoteMouse.Server/app.ico (16, 32, 48 and 256 px, PNG inside) in the same style as the Android icon.
+# Generates windows/RemoteControlForPc.Server/app.ico (16, 32, 48 and 256 px, PNG inside) in the same style as the Android icon.
 Add-Type -AssemblyName System.Drawing
 $root = Split-Path -Parent $PSScriptRoot
-$out = Join-Path $root 'windows\RemoteMouse.Server\app.ico'
+$out = Join-Path $root 'windows\RemoteControlForPc.Server\app.ico'
 
 function New-Png([int]$size) {
     $bmp = New-Object Drawing.Bitmap $size, $size

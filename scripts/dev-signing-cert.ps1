@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrator')) {
     throw 'Run this from an elevated (administrator) PowerShell.'
 }
-$cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Remote Mouse (development)' -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddYears(2)
+$cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Remote Control for PC (development)' -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddYears(2)
 foreach ($store in 'Root', 'TrustedPublisher') {
     $s = New-Object Security.Cryptography.X509Certificates.X509Store $store, 'LocalMachine'
     $s.Open('ReadWrite'); $s.Add($cert); $s.Close()

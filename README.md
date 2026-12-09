@@ -1,10 +1,10 @@
-# RemoteMouse
+# Remote Control for PC
 
 Use an Android phone as a touchpad and keyboard for a Windows PC, over local Wi-Fi or over Bluetooth.
 
 ```
 android/    Kotlin + Jetpack Compose app (touchpad, keys, media, settings, Bluetooth mode)
-windows/    .NET tray app (RemoteMouse.Server), shared core, tests, dev server, WiX installer
+windows/    .NET tray app (RemoteControlForPc.Server), shared core, tests, dev server, WiX installer
 docs/       wire protocol spec
 protocol/   byte-exact test vectors both sides must pass
 scripts/    interop test, installer build, icon generator, dev signing certificate
@@ -21,10 +21,10 @@ Gestures: tap clicks, two fingers scroll, two-finger tap right-clicks, three-fin
 Windows (.NET 9 SDK):
 
 ```powershell
-dotnet test windows/RemoteMouse.sln
-dotnet run --project windows/RemoteMouse.Server
-dotnet run --project windows/RemoteMouse.Server -- --selftest       # nudges the pointer a few pixels, result in %TEMP%\remotemouse-selftest.txt
-dotnet run --project windows/RemoteMouse.Server -- --selftest-mdns  # registers the mDNS service and checks a real query finds it (%TEMP%\remotemouse-mdns-selftest.txt)
+dotnet test windows/RemoteControlForPc.sln
+dotnet run --project windows/RemoteControlForPc.Server
+dotnet run --project windows/RemoteControlForPc.Server -- --selftest       # nudges the pointer a few pixels, result in %TEMP%\remotecontrolforpc-selftest.txt
+dotnet run --project windows/RemoteControlForPc.Server -- --selftest-mdns  # registers the mDNS service and checks a real query finds it (%TEMP%\remotecontrolforpc-mdns-selftest.txt)
 ```
 
 Android (JDK 17+, Android SDK with platform 36):
@@ -40,7 +40,7 @@ Interop test: the real Android client against the real Windows server over loopb
 powershell -ExecutionPolicy Bypass -File scripts/interop-test.ps1
 ```
 
-If you change the protocol, regenerate the shared vectors with `UPDATE_VECTORS=1 dotnet test windows/RemoteMouse.sln`, then update the Kotlin side until `VectorsTest` passes.
+If you change the protocol, regenerate the shared vectors with `UPDATE_VECTORS=1 dotnet test windows/RemoteControlForPc.sln`, then update the Kotlin side until `VectorsTest` passes.
 
 ## Installer
 
@@ -48,7 +48,7 @@ If you change the protocol, regenerate the shared vectors with `UPDATE_VECTORS=1
 powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1
 ```
 
-Produces `windows/Installer/bin/Release/RemoteMouse-Setup.msi`: a self-contained build (no .NET needed), a Start menu shortcut, and Windows Firewall rules for TCP 47800 and UDP 47801 on the **Private** profile and **local subnet** only. Without the installer, Windows asks to allow the app on first run; allow it on Private networks only.
+Produces `windows/Installer/bin/Release/RemoteControlForPc-Setup.msi`: a self-contained build (no .NET needed), a Start menu shortcut, and Windows Firewall rules for TCP 47800 and UDP 47801 on the **Private** profile and **local subnet** only. Without the installer, Windows asks to allow the app on first run; allow it on Private networks only.
 
 To control windows that run as administrator, build with `-UiAccess -CertThumbprint <thumbprint>`. Windows only starts a uiAccess program that is signed with a certificate the PC trusts and installed under Program Files. `scripts/dev-signing-cert.ps1` (run as administrator) creates and trusts a development certificate; use a real code-signing certificate for anything you hand to other people. The lock screen and UAC prompts stay out of reach either way.
 
@@ -75,5 +75,4 @@ Never run on a physical phone, a real network or an installed copy:
 Not done:
 
 * Lock screen and UAC prompts (the secure desktop) cannot be controlled by a normal app.
-* "Remote Mouse" is a placeholder name and also an existing commercial product, so pick another before publishing.
 * No Play Store or release signing setup for the Android app (debug APK only).

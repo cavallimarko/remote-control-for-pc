@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "RemoteMouse"
+rootProject.name = "RemoteControlForPc"
 include(":app")

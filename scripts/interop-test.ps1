@@ -11,7 +11,7 @@ Set-Content $clientLog ''
 
 if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr' }
 
-dotnet build "$root\windows\RemoteMouse.DevServer" --nologo -v quiet -o "$work\server" | Out-Null
+dotnet build "$root\windows\RemoteControlForPc.DevServer" --nologo -v quiet -o "$work\server" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'dev server build failed' }
 
 # Compile first: a cold Gradle build can take minutes, and the dev server stops itself after 10.
@@ -20,14 +20,14 @@ try { & .\gradlew.bat compileDebugUnitTestKotlin --console=plain -q; if ($LASTEX
 finally { Pop-Location }
 
 # The dev server stops itself after 10 minutes; we also stop it when the client is done.
-$server = Start-Process -FilePath "$work\server\RemoteMouse.DevServer.exe" -RedirectStandardOutput $serverLog `
+$server = Start-Process -FilePath "$work\server\RemoteControlForPc.DevServer.exe" -RedirectStandardOutput $serverLog `
     -WindowStyle Hidden -PassThru
 
 try {
     $link = $null
     for ($i = 0; $i -lt 100 -and -not $link; $i++) {
         Start-Sleep -Milliseconds 100
-        $m = Select-String -Path $serverLog -Pattern '^LINK (rmouse://\S+)' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $m = Select-String -Path $serverLog -Pattern '^LINK (pcremote://\S+)' -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($m) { $link = $m.Matches[0].Groups[1].Value }
     }
     if (-not $link) { throw 'server did not print a pairing link' }
@@ -35,7 +35,7 @@ try {
     $env:RM_LINK = $link
     $env:RM_OUT = $clientLog
     Push-Location "$root\android"
-    try { & .\gradlew.bat cleanTestDebugUnitTest testDebugUnitTest --tests 'app.remotemouse.interop.ServerInteropTest' --console=plain -q; $gradle = $LASTEXITCODE }
+    try { & .\gradlew.bat cleanTestDebugUnitTest testDebugUnitTest --tests 'app.remotecontrolforpc.interop.ServerInteropTest' --console=plain -q; $gradle = $LASTEXITCODE }
     finally { Pop-Location }
     Start-Sleep -Milliseconds 500
 }
