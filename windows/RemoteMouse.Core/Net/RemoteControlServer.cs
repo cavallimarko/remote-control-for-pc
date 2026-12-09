@@ -235,6 +235,7 @@ public sealed class RemoteControlServer : IDisposable
     private async Task ServeAsync(SslStream tls, FrameReader reader, ActiveSession session)
     {
         using var link = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, session.Cancel.Token);
+        session.Attach(tls);
         while (true)
         {
             Frame? frame;
@@ -250,7 +251,7 @@ public sealed class RemoteControlServer : IDisposable
             {
                 case MessageType.Ping:
                     if (Messages.ParseTimestamp(frame.Value.Payload) is not { } ts) return;
-                    await tls.WriteAsync(Messages.Pong(ts), link.Token).ConfigureAwait(false);
+                    await session.WriteAsync(Messages.Pong(ts), link.Token).ConfigureAwait(false);
                     break;
                 case MessageType.Pong:
                     break;
@@ -296,8 +297,15 @@ public sealed class RemoteControlServer : IDisposable
             if (!s.AcceptCounter(counter)) continue;
 
             _watchdog.Touch();
-            if (kind == MotionKind.Move) _dispatcher.Move(dx, dy);
-            else _dispatcher.Scroll(dx, dy);
+            switch (kind)
+            {
+                case MotionKind.Move: _dispatcher.Move(dx, dy); break;
+                case MotionKind.Scroll: _dispatcher.Scroll(dx, dy); break;
+                case MotionKind.Probe:                      // tell the phone over TCP that UDP gets through
+                    try { await s.WriteAsync(Messages.UdpOk(), _stop.Token).ConfigureAwait(false); }
+                    catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException) { }
+                    break;
+            }
         }
     }
 

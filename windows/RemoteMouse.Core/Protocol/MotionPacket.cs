@@ -61,7 +61,7 @@ public static class MotionPacket
             return false;
         }
 
-        if (plain[0] < 1 || plain[0] > 2) return false;
+        if (plain[0] < 1 || plain[0] > 3) return false;
         counter = BinaryPrimitives.ReadUInt64BigEndian(datagram[4..]);
         kind = (MotionKind)plain[0];
         dx = BinaryPrimitives.ReadInt16BigEndian(plain[1..]);

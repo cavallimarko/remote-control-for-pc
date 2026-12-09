@@ -70,13 +70,22 @@ private class ServerError(val code: Int, message: String) : Exception(message)
  * One connection to a PC: TLS control channel plus UDP motion. Input methods are safe to call from any thread
  * and do nothing while not connected.
  */
-class RemoteClient(private val scope: CoroutineScope, private val deviceName: String) : InputSink {
+class RemoteClient(
+    private val scope: CoroutineScope,
+    private val deviceName: String,
+    private val udpPort: Int = UDP_PORT,
+) : InputSink {
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Idle)
     val state: StateFlow<ConnectionState> = _state
 
     /** Round-trip time to the PC in milliseconds, or -1 when unknown. */
     private val _latencyMs = MutableStateFlow(-1)
     val latencyMs: StateFlow<Int> = _latencyMs
+
+    /** How pointer motion currently reaches the PC. Probing lasts about two seconds after connecting; Tcp means UDP is blocked. */
+    enum class Transport { Probing, Udp, Tcp }
+    private val _transport = MutableStateFlow(Transport.Probing)
+    val transport: StateFlow<Transport> = _transport
 
     private val motion = MotionAccumulator()
     @Volatile private var queue: Channel<ByteArray>? = null
@@ -215,9 +224,11 @@ class RemoteClient(private val scope: CoroutineScope, private val deviceName: St
             socket.soTimeout = 0
 
             DatagramSocket().use { udp ->
-                udp.connect(InetSocketAddress(address, UDP_PORT))
+                val counter = AtomicLong(1)                         // shared by probes and motion: the PC only accepts rising counters
+                udp.connect(InetSocketAddress(address, udpPort))
                 val outgoing = Channel<ByteArray>(Channel.UNLIMITED)
                 motion.clear()
+                _transport.value = Transport.Probing
                 queue = outgoing
                 connected = true
                 _state.value = ConnectionState.Connected(pcName)
@@ -236,16 +247,29 @@ class RemoteClient(private val scope: CoroutineScope, private val deviceName: St
                                 if (System.nanoTime() - lastPong.get() > PONG_TIMEOUT_NS) throw SocketTimeoutException("PC stopped responding")
                             }
                         }
+                        launch {                                            // is UDP getting through? ask every 300 ms; the PC answers over TCP
+                            val started = System.nanoTime()
+                            while (true) {
+                                val ok = _transport.value == Transport.Udp
+                                if (!ok) runCatching { sendUdp(udp, session.key, session.sessionId, counter, MotionKind.Probe, 0, 0) }
+                                if (!ok && _transport.value == Transport.Probing && System.nanoTime() - started > PROBE_WINDOW_NS) _transport.value = Transport.Tcp
+                                delay(if (_transport.value == Transport.Tcp) PROBE_RETRY_MS else PROBE_INTERVAL_MS)
+                            }
+                        }
                         launch {                                            // motion at about 120 Hz
-                            val counter = AtomicLong(1)
                             while (true) {
                                 delay(MOTION_INTERVAL_MS)
                                 val d = motion.drain() ?: continue
-                                try {
-                                    if (d.moveX != 0 || d.moveY != 0) sendUdp(udp, session.key, session.sessionId, counter, MotionKind.Move, d.moveX, d.moveY)
-                                    if (d.scrollH != 0 || d.scrollV != 0) sendUdp(udp, session.key, session.sessionId, counter, MotionKind.Scroll, d.scrollH, d.scrollV)
-                                } catch (e: IOException) {
-                                    // UDP can fail briefly while the network changes; the TCP link decides when we are really gone.
+                                if (_transport.value == Transport.Udp) {
+                                    try {
+                                        if (d.moveX != 0 || d.moveY != 0) sendUdp(udp, session.key, session.sessionId, counter, MotionKind.Move, d.moveX, d.moveY)
+                                        if (d.scrollH != 0 || d.scrollV != 0) sendUdp(udp, session.key, session.sessionId, counter, MotionKind.Scroll, d.scrollH, d.scrollV)
+                                    } catch (e: IOException) {
+                                        // UDP can fail briefly while the network changes; the TCP link decides when we are really gone.
+                                    }
+                                } else {                                    // UDP not proven to work: same motion as TCP frames
+                                    if (d.moveX != 0 || d.moveY != 0) outgoing.trySend(Messages.moveScroll(MotionKind.Move, d.moveX, d.moveY))
+                                    if (d.scrollH != 0 || d.scrollV != 0) outgoing.trySend(Messages.moveScroll(MotionKind.Scroll, d.scrollH, d.scrollV))
                                 }
                             }
                         }
@@ -259,6 +283,7 @@ class RemoteClient(private val scope: CoroutineScope, private val deviceName: St
                                         lastPong.set(now)
                                         _latencyMs.value = ((now - sent) / 1_000_000).toInt().coerceAtLeast(0)
                                     }
+                                    MessageType.UdpOk -> _transport.value = Transport.Udp
                                     MessageType.Ping -> Messages.parseTimestamp(f.payload)?.let { outgoing.trySend(Messages.pong(it)) }
                                     MessageType.Error -> Messages.parseError(f.payload)?.let { throw ServerError(it.code, it.text) }
                                     else -> Unit
@@ -311,6 +336,9 @@ class RemoteClient(private val scope: CoroutineScope, private val deviceName: St
         const val PING_INTERVAL_MS = 1000L
         const val PONG_TIMEOUT_NS = 5_000_000_000L
         const val MOTION_INTERVAL_MS = 8L
+        const val PROBE_INTERVAL_MS = 300L
+        const val PROBE_RETRY_MS = 3000L
+        const val PROBE_WINDOW_NS = 2_000_000_000L
         const val MAX_RETRIES = 3
     }
 }

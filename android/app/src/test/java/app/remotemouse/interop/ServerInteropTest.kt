@@ -59,6 +59,8 @@ class ServerInteropTest {
         assertEquals("INTEROP", saved!!.name)
         note("PAIRED_BY_TOKEN ok")
 
+        first.await { first.transport.value == RemoteClient.Transport.Udp }
+        note("TRANSPORT_UDP ok")
         first.addMove(2f, 1f)                                   // 2 px right, 1 px down, over UDP
         delay(100)
         first.addScroll(0f, 120f)                               // one notch up
@@ -110,6 +112,17 @@ class ServerInteropTest {
         assertTrue("got $unknownResult", (unknownResult as ConnectionState.Failed).message.contains("doesn't know this phone"))
         assertNotNull(unknownResult.forgetFingerprint)
         note("UNKNOWN_TOKEN rejected")
+
+        // 6. UDP blocked (nothing listens on the port the phone probes): it must fall back to TCP and still move the pointer.
+        val noUdp = RemoteClient(scope, "No-UDP phone", udpPort = 9)
+        noUdp.start(Target.Saved(saved!!), deviceId) { }
+        noUdp.await { it is ConnectionState.Connected }
+        noUdp.await(10_000) { noUdp.transport.value == RemoteClient.Transport.Tcp }
+        noUdp.addMove(3f, 4f)
+        noUdp.addScroll(0f, 240f)
+        delay(500)
+        note("TRANSPORT_TCP_FALLBACK ok")
+        noUdp.disconnect()
         note("DONE")
     }
 }

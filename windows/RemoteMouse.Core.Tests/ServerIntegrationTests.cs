@@ -214,6 +214,27 @@ public sealed class ServerIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task A_udp_probe_is_answered_over_tcp_and_moves_nothing()
+    {
+        var (client, _, sessionId, key) = await PairAsync(_pairing.Open(TimeSpan.FromMinutes(1)));
+        using (client)
+        {
+            using var udp = new UdpClient();
+            udp.Connect(IPAddress.Loopback, _server.UdpPort);
+
+            await udp.SendAsync(MotionPacket.Seal(new byte[32], sessionId, 1, MotionKind.Probe, 0, 0));   // wrong key: no answer
+            await udp.SendAsync(MotionPacket.Seal(key, sessionId, 2, MotionKind.Probe, 0, 0));
+            var reply = await client.ReadAsync();
+            Assert.Equal(MessageType.UdpOk, reply!.Value.Type);
+            Assert.Empty(_fake.Calls);
+
+            // Motion sent as TCP frames works too (the fallback path) and shares the same pointer state.
+            await client.SendAsync(Messages.MoveScroll(MotionKind.Move, 48, 32));
+            await WaitForAsync(() => _fake.Calls.Contains("move 3,2"));
+        }
+    }
+
+    [Fact]
     public async Task Dropping_the_connection_releases_held_buttons()
     {
         var (client, _, _, _) = await PairAsync(_pairing.Open(TimeSpan.FromMinutes(1)));

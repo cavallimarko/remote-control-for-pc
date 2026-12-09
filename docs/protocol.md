@@ -28,7 +28,8 @@ mDNS service type: `_rmouse._tcp`, TXT records `v=1`, `name=<pc name>`, `fp=<fir
 | 0x07 | PING | both | `u64 timestamp` (opaque, echoed back) |
 | 0x08 | RELEASE_ALL | phone to PC | empty |
 | 0x09 | SESSION_KEY | PC to phone | `u32 sessionId`, `32 bytes AES-256 key` |
-| 0x0A | MOVE_SCROLL | phone to PC | `u8 kind` (1 move, 2 scroll), `i16 dx`, `i16 dy`; TCP fallback when UDP is blocked |
+| 0x0A | MOVE_SCROLL | phone to PC | `u8 kind` (1 move, 2 scroll), `i16 dx`, `i16 dy`; used instead of UDP when UDP does not get through |
+| 0x0F | UDP_OK | PC to phone | empty; the PC sends it when a valid UDP probe arrived |
 | 0x0B | PONG | both | `u64 timestamp` copied from PING |
 | 0x0C | PAIR_REQUEST | phone to PC | `u8 version`, `16 bytes device id`, `u8 nameLen`, `name`, `16 bytes client nonce`, `u8 oneTimeTokenLen`, `oneTimeToken` (empty when pairing by code) |
 | 0x0D | PAIR_RESULT | PC to phone | `u8 accepted`, then if accepted: `u8 tokenLen`, `device token` |
@@ -75,3 +76,7 @@ The PC announces `_rmouse._tcp` on the local network (Windows: `DnsServiceRegist
 | `fp`   | first 16 hex characters of the certificate's SHA-256 fingerprint |
 
 Discovery is a convenience only and is not trusted: the phone matches a saved PC by `fp` to update its address, but every connection is still authenticated by the full pinned fingerprint, and pairing a PC that was only discovered still needs the 6-digit code confirmed on the PC.
+
+## UDP fallback
+
+Some networks drop UDP. After SESSION_KEY the phone sends UDP datagrams of kind 3 (probe, dx and dy zero) every 300 ms. A valid probe is answered with UDP_OK on the TCP connection, and the phone then sends motion over UDP. If no UDP_OK arrives within 2 seconds the phone sends motion as MOVE_SCROLL frames over TCP and keeps probing every 3 seconds, switching to UDP if a reply ever comes. Both paths feed the same pointer state on the PC, and the watchdog is fed by either. Older phones ignore UDP_OK, and the server treats probes like any datagram that fails authentication: no reply unless the packet is valid.

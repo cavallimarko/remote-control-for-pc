@@ -58,6 +58,8 @@ public static class Messages
         return FrameCodec.Encode(MessageType.MoveScroll, p);
     }
 
+    public static byte[] UdpOk() => FrameCodec.Encode(MessageType.UdpOk, []);
+
     public static byte[] SessionKey(uint sessionId, ReadOnlySpan<byte> key)
     {
         if (key.Length != KeyLength) throw new ArgumentException("Key must be 32 bytes.", nameof(key));

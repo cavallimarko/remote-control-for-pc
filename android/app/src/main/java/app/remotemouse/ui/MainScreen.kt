@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.remotemouse.net.RemoteClient
 import app.remotemouse.Graph
 import app.remotemouse.input.KeyboardController
 
@@ -46,6 +47,7 @@ fun MainScreen(graph: Graph, pcName: String) {
     val client = graph.client
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val latency by client.latencyMs.collectAsStateWithLifecycle()
+    val transport by client.transport.collectAsStateWithLifecycle()
     var tab by remember { mutableIntStateOf(0) }
     val keyboard = remember(client) { KeyboardController(client) }
     val context = LocalContext.current
@@ -72,7 +74,10 @@ fun MainScreen(graph: Graph, pcName: String) {
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.size(9.dp).clip(CircleShape).background(latencyColor(latency)))
                 Spacer(Modifier.width(6.dp))
-                Text(if (latency >= 0) "$latency ms" else "…", color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    (if (latency >= 0) "$latency ms" else "…") + if (transport == RemoteClient.Transport.Tcp) " · TCP" else "",
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { client.disconnect() }) { Text("Disconnect") }
             }
