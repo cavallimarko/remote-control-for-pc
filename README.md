@@ -20,7 +20,7 @@ Windows server (.NET 9 SDK):
 dotnet test windows/RemoteMouse.sln
 dotnet run --project windows/RemoteMouse.Server
 dotnet run --project windows/RemoteMouse.Server -- --selftest   # nudges the pointer a few pixels and writes the result to %TEMP%\remotemouse-selftest.txt
-dotnet run --project windows/RemoteMouse.Server -- --selftest-mdns  # registers the mDNS service and checks a real query finds it (%TEMP%emotemouse-mdns-selftest.txt)
+dotnet run --project windows/RemoteMouse.Server -- --selftest-mdns  # registers the mDNS service and checks a real query finds it (%TEMP%\remotemouse-mdns-selftest.txt)
 ```
 
 Android app (JDK 17+, Android SDK with platform 36):
