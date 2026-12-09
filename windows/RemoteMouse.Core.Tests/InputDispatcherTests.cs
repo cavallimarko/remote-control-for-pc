@@ -64,6 +64,18 @@ public class InputDispatcherTests
     }
 
     [Fact]
+    public void Virtual_and_scan_keys_with_the_same_number_are_tracked_separately()
+    {
+        _d.Key(new KeyStroke(0x1D, false, false));                          // scan 0x1D
+        _d.Key(new KeyStroke(0x1D, false, false, Virtual: true));           // VK 0x1D
+        _fake.Calls.Clear();
+        _d.ReleaseAll();
+        Assert.Equal(2, _fake.Calls.Count);
+        Assert.Contains("key 1D up", _fake.Calls);
+        Assert.Contains("key 1Dv up", _fake.Calls);
+    }
+
+    [Fact]
     public void Release_of_a_key_that_is_not_held_is_ignored()
     {
         _d.Key(new KeyStroke(0x1D, false, true));

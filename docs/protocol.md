@@ -21,10 +21,10 @@ mDNS service type: `_rmouse._tcp`, TXT records `v=1`, `name=<pc name>`, `fp=<fir
 |------|------|-----------|---------|
 | 0x01 | HELLO | phone to PC | `u8 version`, `16 bytes device id`, `u8 nameLen`, `name (UTF-8)`, `u8 tokenLen`, `token` |
 | 0x02 | BUTTON | phone to PC | `u8 button` (1 L, 2 R, 3 M, 4 X1, 5 X2), `u8 down` (1 down, 0 up) |
-| 0x03 | KEY | phone to PC | `u16 scanCode`, `u8 flags` (bit0 extended, bit1 up) |
+| 0x03 | KEY | phone to PC | `u16 code`, `u8 flags` (bit0 extended, bit1 up, bit2 virtual). By default `code` is a hardware scan code (modifiers, arrows, function keys). With bit2 it is a Windows virtual-key code, which follows the PC's keyboard layout; use it for letter shortcuts so Ctrl+Z is Z on QWERTY, QWERTZ and AZERTY alike. |
 | 0x04 | TEXT | phone to PC | UTF-8 string, sent as Unicode input |
 | 0x05 | MEDIA | phone to PC | `u8 code` (1 play/pause, 2 next, 3 prev, 4 vol up, 5 vol down, 6 mute, 7 stop) |
-| 0x06 | COMBO | phone to PC | `u8 count`, then `count` x (`u16 scanCode`, `u8 flags`); pressed in order, released in reverse |
+| 0x06 | COMBO | phone to PC | `u8 count` (1 to 8), then `count` x (`u16 code`, `u8 flags`, same as KEY); pressed in order, released in reverse |
 | 0x07 | PING | both | `u64 timestamp` (opaque, echoed back) |
 | 0x08 | RELEASE_ALL | phone to PC | empty |
 | 0x09 | SESSION_KEY | PC to phone | `u32 sessionId`, `32 bytes AES-256 key` |

@@ -25,5 +25,12 @@ public enum MediaKey : byte { PlayPause = 1, Next = 2, Previous = 3, VolumeUp = 
 
 public enum MotionKind : byte { Move = 1, Scroll = 2 }
 
-/// <summary>A key identified by hardware scan code, so it does not depend on the keyboard layout.</summary>
-public readonly record struct KeyStroke(ushort ScanCode, bool Extended, bool Up);
+/// <summary>
+/// A key press or release. By default <paramref name="Code"/> is a hardware scan code (position on the keyboard, for
+/// modifiers, arrows and function keys). With <paramref name="Virtual"/> it is a Windows virtual-key code, which follows the
+/// PC's keyboard layout: use it for letter shortcuts so Ctrl+Z is Z on QWERTY, QWERTZ and AZERTY alike.
+/// </summary>
+public readonly record struct KeyStroke(ushort Code, bool Extended, bool Up, bool Virtual = false)
+{
+    public ushort ScanCode => Code;
+}

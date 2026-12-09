@@ -25,7 +25,7 @@ public static class Messages
     {
         Span<byte> p = stackalloc byte[3];
         BinaryPrimitives.WriteUInt16BigEndian(p, key.ScanCode);
-        p[2] = (byte)((key.Extended ? 1 : 0) | (key.Up ? 2 : 0));
+        p[2] = Flags(key);
         return FrameCodec.Encode(MessageType.Key, p);
     }
 
@@ -40,7 +40,7 @@ public static class Messages
         for (int i = 0; i < keys.Count; i++)
         {
             BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(1 + i * 3), keys[i].ScanCode);
-            p[3 + i * 3] = (byte)((keys[i].Extended ? 1 : 0) | (keys[i].Up ? 2 : 0));
+            p[3 + i * 3] = Flags(keys[i]);
         }
         return FrameCodec.Encode(MessageType.Combo, p);
     }
@@ -115,6 +115,8 @@ public static class Messages
         return FrameCodec.Encode(MessageType.Error, p);
     }
 
+    private static byte Flags(KeyStroke k) => (byte)((k.Extended ? 1 : 0) | (k.Up ? 2 : 0) | (k.Virtual ? 4 : 0));
+
     private static byte[] Timestamp(MessageType type, ulong ts)
     {
         Span<byte> p = stackalloc byte[8];
@@ -132,8 +134,8 @@ public static class Messages
 
     public static KeyStroke? ParseKey(ReadOnlySpan<byte> p)
     {
-        if (p.Length != 3 || (p[2] & ~3) != 0) return null;
-        return new KeyStroke(BinaryPrimitives.ReadUInt16BigEndian(p), (p[2] & 1) != 0, (p[2] & 2) != 0);
+        if (p.Length != 3 || (p[2] & ~7) != 0) return null;
+        return new KeyStroke(BinaryPrimitives.ReadUInt16BigEndian(p), (p[2] & 1) != 0, (p[2] & 2) != 0, (p[2] & 4) != 0);
     }
 
     public static string? ParseText(ReadOnlySpan<byte> p)

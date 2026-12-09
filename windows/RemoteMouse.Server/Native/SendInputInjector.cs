@@ -53,8 +53,11 @@ public sealed class SendInputInjector : IInputInjector
         if (flag != 0) Send(MouseInput(0, 0, data, flag));
     }
 
-    public void Key(KeyStroke key) =>
-        Send(ScanInput(key.ScanCode, KeyScanCode | (key.Extended ? KeyExtended : 0) | (key.Up ? KeyUp : 0)));
+    public void Key(KeyStroke key)
+    {
+        uint flags = (key.Extended ? KeyExtended : 0) | (key.Up ? KeyUp : 0);
+        Send(key.Virtual ? VirtualKeyInput(key.Code, flags) : ScanInput(key.Code, flags | KeyScanCode));
+    }
 
     public void Text(string text)
     {

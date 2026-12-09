@@ -29,7 +29,15 @@ public class MessagesTests
     }
 
     [Fact]
-    public void Key_rejects_unknown_flag_bits() => Assert.Null(Messages.ParseKey([0, 1, 4]));
+    public void Virtual_key_flag_round_trips()
+    {
+        var key = new KeyStroke(0x5A, Extended: false, Up: false, Virtual: true);          // VK_Z
+        Assert.Equal(key, Messages.ParseKey(Payload(Messages.Key(key))));
+        Assert.Equal(4, Payload(Messages.Key(key))[2]);
+    }
+
+    [Fact]
+    public void Key_rejects_unknown_flag_bits() => Assert.Null(Messages.ParseKey([0, 1, 8]));
 
     [Fact]
     public void Text_round_trip_keeps_unicode()

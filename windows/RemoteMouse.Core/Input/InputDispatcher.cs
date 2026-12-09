@@ -13,7 +13,7 @@ public sealed class InputDispatcher
     private readonly IInputInjector _injector;
     private readonly object _gate = new();
     private readonly HashSet<MouseButton> _buttonsDown = [];
-    private readonly HashSet<(ushort Scan, bool Ext)> _keysDown = [];
+    private readonly HashSet<(ushort Code, bool Ext, bool Virtual)> _keysDown = [];
     private int _remX, _remY;
 
     public InputDispatcher(IInputInjector injector) => _injector = injector;
@@ -52,7 +52,7 @@ public sealed class InputDispatcher
     {
         lock (_gate)
         {
-            var id = (key.ScanCode, key.Extended);
+            var id = (key.Code, key.Extended, key.Virtual);
             if (key.Up) { if (!_keysDown.Remove(id)) return; }
             else _keysDown.Add(id);
             _injector.Key(key);
@@ -98,7 +98,7 @@ public sealed class InputDispatcher
         {
             foreach (var b in _buttonsDown.ToArray()) _injector.Button(b, false);
             _buttonsDown.Clear();
-            foreach (var (scan, ext) in _keysDown.ToArray()) _injector.Key(new KeyStroke(scan, ext, true));
+            foreach (var (code, ext, virt) in _keysDown.ToArray()) _injector.Key(new KeyStroke(code, ext, true, virt));
             _keysDown.Clear();
             _remX = _remY = 0;
         }
