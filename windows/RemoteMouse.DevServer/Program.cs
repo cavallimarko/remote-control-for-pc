@@ -39,8 +39,8 @@ using var reopen = new Timer(_ =>
     log.WriteLine($"LINK rmouse://127.0.0.1:{server.TcpPort}?fp={fingerprint}&t={pairing.Open(TimeSpan.FromMinutes(30))}");
 }, null, 0, 200);
 
-// Stop on an explicit "quit" line or after 3 minutes. End of input alone (no console attached) does not stop it.
-using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+// Stop on an explicit "quit" line or after 10 minutes. End of input alone (no console attached) does not stop it.
+using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
 _ = Task.Run(() =>
 {
     string? line;

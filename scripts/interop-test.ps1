@@ -14,7 +14,12 @@ if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android St
 dotnet build "$root\windows\RemoteMouse.DevServer" --nologo -v quiet -o "$work\server" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'dev server build failed' }
 
-# The dev server stops itself after 3 minutes; we also stop it when the client is done.
+# Compile first: a cold Gradle build can take minutes, and the dev server stops itself after 10.
+Push-Location "$root\android"
+try { & .\gradlew.bat compileDebugUnitTestKotlin --console=plain -q; if ($LASTEXITCODE -ne 0) { throw 'android compile failed' } }
+finally { Pop-Location }
+
+# The dev server stops itself after 10 minutes; we also stop it when the client is done.
 $server = Start-Process -FilePath "$work\server\RemoteMouse.DevServer.exe" -RedirectStandardOutput $serverLog `
     -WindowStyle Hidden -PassThru
 
