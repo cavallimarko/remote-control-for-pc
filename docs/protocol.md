@@ -6,7 +6,7 @@ All integers are big-endian. The Android app and the Windows server must both pa
 
 | Port | Transport | Use |
 |------|-----------|-----|
-| 47800 | TCP + TLS 1.3 | control channel: pairing, clicks, keys, text, media, heartbeat |
+| 47800 | TCP + TLS (1.2 or 1.3) | control channel: pairing, clicks, keys, text, media, heartbeat. Windows 10 only offers TLS 1.2; the pinned certificate is what authenticates the PC. |
 | 47801 | UDP | encrypted pointer motion and scroll |
 
 mDNS service type: `_rmouse._tcp`, TXT records `v=1`, `name=<pc name>`, `fp=<first 16 hex of cert SHA-256>`.
@@ -46,7 +46,8 @@ Server behaviour that is part of the protocol:
 1. The PC creates a self-signed certificate once and keeps it. Its SHA-256 fingerprint `fp` identifies the PC.
 2. QR path: the PC shows `rmouse://<ip>:47800?fp=<64 hex>&t=<one-time token, 22 chars base64url>`. The phone connects over TLS, requires the certificate to match `fp`, and sends PAIR_REQUEST with the one-time token. The PC accepts without a prompt and invalidates the token.
 3. Code path: the phone connects over TLS (trust on first use) and sends PAIR_REQUEST with an empty token. Both sides show a 6-digit code: first 3 bytes of `SHA-256(certDer || clientNonce)` as a number mod 1,000,000, zero padded. The user clicks Allow on the PC.
-4. On accept the PC sends PAIR_RESULT with a random 32-byte device token. The PC stores only `SHA-256(token)`. The phone stores `fp` and the token in the Android Keystore.
+4. On accept the PC sends PAIR_RESULT with a random 32-byte device token, then SESSION_KEY; the connection is now authenticated and the phone can start sending input. The PC stores only `SHA-256(token)`. The phone stores `fp` and the token in the Android Keystore. On refusal the PC sends PAIR_RESULT with `accepted = 0` and closes (plus ERROR 3 when pairing is not open).
+   Pairing only works while the "Add a phone" window is open on the PC (5 minutes at most), and only one approval prompt can be pending at a time.
 5. Later connections: TLS with the pinned certificate, then HELLO with the token. On success the PC sends SESSION_KEY.
 
 ## UDP datagram
