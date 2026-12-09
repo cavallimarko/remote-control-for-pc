@@ -22,6 +22,7 @@ class SettingsStore(context: Context) {
             .putBoolean("tap", next.tapToClick)
             .putBoolean("buttons", next.showButtons)
             .putBoolean("haptics", next.haptics)
+            .putBoolean("edge", next.edgeScroll)
             .apply()
     }
 
@@ -35,6 +36,7 @@ class SettingsStore(context: Context) {
             tapToClick = prefs.getBoolean("tap", d.tapToClick),
             showButtons = prefs.getBoolean("buttons", d.showButtons),
             haptics = prefs.getBoolean("haptics", d.haptics),
+            edgeScroll = prefs.getBoolean("edge", d.edgeScroll),
         )
     }
 }

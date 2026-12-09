@@ -34,6 +34,7 @@ fun SettingsScreen(graph: Graph, pcName: String) {
         Toggle("Natural scrolling", "Content follows your fingers", s.naturalScroll) { v -> update { it.copy(naturalScroll = v) } }
         Toggle("Tap to click", "One finger left, two right, three middle", s.tapToClick) { v -> update { it.copy(tapToClick = v) } }
         Toggle("Show mouse buttons", "Left and right buttons under the pad", s.showButtons) { v -> update { it.copy(showButtons = v) } }
+        Toggle("Edge scrolling", "Drag one finger along the right edge of the pad", s.edgeScroll) { v -> update { it.copy(edgeScroll = v) } }
         Toggle("Haptic feedback", null, s.haptics) { v -> update { it.copy(haptics = v) } }
 
         val pc = data.pcs.firstOrNull { it.name == pcName }

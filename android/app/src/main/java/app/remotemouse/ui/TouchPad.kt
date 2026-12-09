@@ -30,6 +30,7 @@ import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,7 @@ import android.view.HapticFeedbackConstants
 import app.remotemouse.input.GestureEngine
 import app.remotemouse.input.PadEvent
 import app.remotemouse.input.PadSettings
+import app.remotemouse.input.SwipeActions
 import app.remotemouse.net.RemoteClient
 import app.remotemouse.protocol.MouseButton
 
@@ -56,6 +58,7 @@ fun TouchPad(client: RemoteClient, settings: PadSettings, modifier: Modifier = M
                 is PadEvent.Click -> { client.click(event.button); tick(view, current) }
                 is PadEvent.Down -> { client.button(event.button, true); tick(view, current) }
                 is PadEvent.Up -> client.button(event.button, false)
+                is PadEvent.Swipe -> { client.combo(SwipeActions.keysFor(event.direction)); tick(view, current) }
             }
         }
     }
@@ -66,6 +69,7 @@ fun TouchPad(client: RemoteClient, settings: PadSettings, modifier: Modifier = M
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .onSizeChanged { engine.widthPx = it.width.toFloat() }
                 .clip(RoundedCornerShape(20.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF2A1D33), Color(0xFF1C1323))))
                 .pointerInput(engine) {
@@ -91,13 +95,17 @@ fun TouchPad(client: RemoteClient, settings: PadSettings, modifier: Modifier = M
                 },
         ) {
             Canvas(Modifier.fillMaxSize()) {
+                if (settings.edgeScroll) {
+                    val w = GestureEngine.EDGE_DP.dp.toPx()
+                    drawRect(Color(0x14FFFFFF), topLeft = Offset(size.width - w, 0f), size = androidx.compose.ui.geometry.Size(w, size.height))
+                }
                 touches.forEach {
                     drawCircle(Color(0x33FF8FA3), radius = 42.dp.toPx(), center = it)
                     drawCircle(Color(0x99FF8FA3), radius = 42.dp.toPx(), center = it, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
                 }
             }
             Text(
-                "Tap to click · two fingers to scroll",
+                "Tap to click · two fingers or the right edge to scroll · three-finger swipes",
                 Modifier.align(Alignment.BottomStart).padding(14.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

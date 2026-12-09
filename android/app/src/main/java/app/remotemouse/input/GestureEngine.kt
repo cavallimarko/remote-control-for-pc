@@ -13,6 +13,8 @@ data class PadSettings(
     val tapToClick: Boolean = true,
     val showButtons: Boolean = false,
     val haptics: Boolean = true,
+    /** A finger that starts in the right-hand strip scrolls instead of moving the pointer. */
+    val edgeScroll: Boolean = true,
 )
 
 sealed interface PadEvent {
@@ -25,7 +27,12 @@ sealed interface PadEvent {
     data class Click(val button: MouseButton) : PadEvent
     data class Down(val button: MouseButton) : PadEvent
     data class Up(val button: MouseButton) : PadEvent
+
+    /** A three-finger swipe, once per gesture. */
+    data class Swipe(val direction: SwipeDirection) : PadEvent
 }
+
+enum class SwipeDirection { Up, Down, Left, Right }
 
 object Pointer {
     /** How many PC pixels one dp of finger travel is worth before sensitivity and acceleration. */
@@ -42,7 +49,8 @@ object Pointer {
 /**
  * Turns raw touches into laptop-trackpad gestures:
  * one finger moves, a tap clicks, two fingers scroll, a two-finger tap right-clicks, a three-finger tap middle-clicks,
- * and a tap followed quickly by touch-and-drag holds the left button.
+ * a tap followed quickly by touch-and-drag holds the left button, one finger dragged along the right edge scrolls,
+ * and a three-finger swipe produces a [PadEvent.Swipe].
  *
  * Feed it pointer events with timestamps in milliseconds; it calls [emit] with results. Not thread-safe: use one thread.
  */
@@ -59,6 +67,11 @@ class GestureEngine(
     private var moved = false
     private var scrolled = false
     private var dragging = false
+    private var edgeMode = false
+    private var swiped = false
+
+    /** Width of the touch surface in pixels; needed for the edge strip. Zero disables it. */
+    var widthPx = 0f
     private var lastTapUp = Long.MIN_VALUE / 2
     private var lastWasTap = false
 
@@ -70,6 +83,8 @@ class GestureEngine(
             maxPointers = 0
             moved = false
             scrolled = false
+            swiped = false
+            edgeMode = settings().edgeScroll && widthPx > 0f && x >= widthPx - EDGE_DP * density
             if (settings().tapToClick && lastWasTap && t - lastTapUp <= DOUBLE_TAP_MS) {
                 dragging = true
                 emit(PadEvent.Down(MouseButton.Left))
@@ -90,6 +105,15 @@ class GestureEngine(
         when (pointers.size) {
             1 -> {
                 if (maxPointers > 1) return                                   // a scroll just ended: wait for all fingers to lift
+                if (edgeMode && !dragging) {
+                    if (!scrolled) {
+                        if (hypot(x - p.startX, y - p.startY) < SLOP_DP * density) return
+                        scrolled = true
+                    }
+                    val k = Pointer.WHEEL_PER_DP * s.scrollSpeed / density
+                    emit(PadEvent.Scroll(0f, if (s.naturalScroll) dy * k else -dy * k))
+                    return
+                }
                 if (!moved && !dragging) {
                     if (hypot(x - p.startX, y - p.startY) < SLOP_DP * density) return
                     moved = true
@@ -111,7 +135,19 @@ class GestureEngine(
                 val horizontal = if (s.naturalScroll) -dx * k else dx * k
                 emit(PadEvent.Scroll(horizontal, vertical))
             }
-            else -> Unit                                                       // three-finger swipes are not used yet
+            3 -> {
+                if (swiped) return
+                val n = pointers.size
+                val avgX = pointers.values.sumOf { (it.x - it.startX).toDouble() } / n
+                val avgY = pointers.values.sumOf { (it.y - it.startY).toDouble() } / n
+                if (hypot(avgX, avgY) < SWIPE_DP * density) return
+                swiped = true
+                emit(PadEvent.Swipe(
+                    if (kotlin.math.abs(avgX) > kotlin.math.abs(avgY)) { if (avgX > 0) SwipeDirection.Right else SwipeDirection.Left }
+                    else { if (avgY > 0) SwipeDirection.Down else SwipeDirection.Up },
+                ))
+            }
+            else -> Unit
         }
     }
 
@@ -126,7 +162,7 @@ class GestureEngine(
             return
         }
 
-        val isTap = !moved && !scrolled && t - gestureStart <= TAP_MS && settings().tapToClick
+        val isTap = !moved && !scrolled && !swiped && t - gestureStart <= TAP_MS && settings().tapToClick
         lastWasTap = false
         if (!isTap) return
         when (maxPointers) {
@@ -141,6 +177,7 @@ class GestureEngine(
         if (dragging) emit(PadEvent.Up(MouseButton.Left))
         dragging = false
         lastWasTap = false
+        edgeMode = false
         pointers.clear()
     }
 
@@ -148,5 +185,21 @@ class GestureEngine(
         const val TAP_MS = 220L
         const val DOUBLE_TAP_MS = 300L
         const val SLOP_DP = 8f
+
+        /** Width of the right-hand scroll strip. */
+        const val EDGE_DP = 36f
+
+        /** Average travel of three fingers that counts as a swipe. */
+        const val SWIPE_DP = 48f
+    }
+}
+
+/** What a three-finger swipe does on the PC, matching Windows' own touchpad gestures where they exist. */
+object SwipeActions {
+    fun keysFor(d: SwipeDirection): List<app.remotemouse.protocol.KeyStroke> = when (d) {
+        SwipeDirection.Up -> listOf(Keys.Win, Keys.Tab)                          // Task View
+        SwipeDirection.Down -> listOf(Keys.Win, Keys.letter('d')!!)              // Show desktop
+        SwipeDirection.Left -> listOf(Keys.Ctrl, Keys.Win, Keys.Left)            // previous virtual desktop
+        SwipeDirection.Right -> listOf(Keys.Ctrl, Keys.Win, Keys.Right)          // next virtual desktop
     }
 }
