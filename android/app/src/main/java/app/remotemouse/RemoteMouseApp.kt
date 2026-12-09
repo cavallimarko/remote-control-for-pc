@@ -1,5 +1,60 @@
 package app.remotemouse
 
 import android.app.Application
+import android.os.Build
+import app.remotemouse.data.AppData
+import app.remotemouse.data.SavedPc
+import app.remotemouse.data.SecureStore
+import app.remotemouse.data.SettingsStore
+import app.remotemouse.net.RemoteClient
+import app.remotemouse.net.Target
+import app.remotemouse.protocol.Hex
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
-class RemoteMouseApp : Application()
+class RemoteMouseApp : Application() {
+    lateinit var graph: Graph
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        graph = Graph(this)
+    }
+}
+
+/** The few long-lived objects the screens share. */
+class Graph(app: Application) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val secure = SecureStore(app)
+    private val _data = MutableStateFlow(secure.load())
+    private var lastTarget: Target? = null
+
+    val settings = SettingsStore(app)
+    val client = RemoteClient(scope, Build.MODEL ?: "Android phone")
+    val data: StateFlow<AppData> = _data
+
+    fun connect(pc: SavedPc) = begin(Target.Saved(pc))
+
+    fun pair(host: String, port: Int, fingerprint: String?, oneTimeToken: String?) =
+        begin(Target.New(host, port, fingerprint, oneTimeToken))
+
+    fun retry() { lastTarget?.let(::begin) }
+
+    fun forget(fingerprint: String) {
+        _data.value = _data.value.withoutPc(fingerprint)
+        secure.save(_data.value)
+        client.disconnect()
+    }
+
+    private fun begin(target: Target) {
+        lastTarget = target
+        client.start(target, Hex.decode(_data.value.deviceIdHex)) { pc ->
+            _data.value = _data.value.withPc(pc)
+            secure.save(_data.value)
+            lastTarget = Target.Saved(pc)          // the one-time token is used up; retry with the device token
+        }
+    }
+}

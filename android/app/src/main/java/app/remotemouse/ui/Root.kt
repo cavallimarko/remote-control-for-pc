@@ -1,0 +1,189 @@
+package app.remotemouse.ui
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.remotemouse.net.ConnectionState
+import app.remotemouse.net.PairingLink
+import com.google.mlkit.common.MlKitException
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import app.remotemouse.Graph
+
+@Composable
+fun Root(graph: Graph) {
+    val state by graph.client.state.collectAsStateWithLifecycle()
+    val connected = state as? ConnectionState.Connected
+    if (connected != null) MainScreen(graph, connected.pcName) else ConnectScreen(graph, state)
+}
+
+@Composable
+private fun ConnectScreen(graph: Graph, state: ConnectionState) {
+    val data by graph.data.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var showAddress by remember { mutableStateOf(false) }
+    var scanError by remember { mutableStateOf<String?>(null) }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.safeDrawingPadding().padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Text("Remote Mouse", fontSize = 32.sp, fontWeight = FontWeight.Light)
+            Spacer(Modifier.height(16.dp))
+
+            when (state) {
+                is ConnectionState.Connecting -> Busy("Connecting to ${state.pcName}…") { graph.client.disconnect() }
+                is ConnectionState.AwaitingApproval -> Approval(state.code) { graph.client.disconnect() }
+                else -> {
+                    if (state is ConnectionState.Failed) {
+                        ErrorCard(state, onRetry = graph::retry, onForget = { state.forgetFingerprint?.let(graph::forget) })
+                        Spacer(Modifier.height(16.dp))
+                    }
+                    scanError?.let { Text(it, color = MaterialTheme.colorScheme.error); Spacer(Modifier.height(8.dp)) }
+
+                    Text("Your computers", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    if (data.pcs.isEmpty()) {
+                        Text(
+                            "None yet. On the PC, right-click the Remote Mouse tray icon and choose “Add a phone”, then scan the code it shows.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(data.pcs, key = { it.fingerprint }) { pc ->
+                            Card(
+                                Modifier.fillMaxWidth().clickable { scanError = null; graph.connect(pc) },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            ) {
+                                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(pc.name, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                                        Text(pc.host, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    TextButton(onClick = { graph.forget(pc.fingerprint) }) { Text("Remove") }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Button(
+                        onClick = {
+                            scanError = null
+                            scanQr(context, onLink = { graph.pair(it.host, it.port, it.fingerprint, it.token) }, onError = { scanError = it })
+                        },
+                        Modifier.fillMaxWidth().height(52.dp),
+                    ) { Text("Scan QR code from PC") }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { showAddress = true }, Modifier.fillMaxWidth().height(52.dp)) { Text("Enter address") }
+                }
+            }
+        }
+    }
+
+    if (showAddress) AddressDialog(onDismiss = { showAddress = false }) { host -> showAddress = false; graph.pair(host, 47800, null, null) }
+}
+
+@Composable
+private fun Busy(text: String, onCancel: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        CircularProgressIndicator()
+        Spacer(Modifier.height(16.dp))
+        Text(text)
+        Spacer(Modifier.height(24.dp))
+        OutlinedButton(onClick = onCancel) { Text("Cancel") }
+    }
+}
+
+@Composable
+private fun Approval(code: String, onCancel: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Check the PC", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Text("It should show this code. If it does, click Allow there.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(24.dp))
+        Text("${code.take(3)} ${code.drop(3)}", fontSize = 48.sp, fontWeight = FontWeight.Light, color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(8.dp))
+        Text("Different code or none? Cancel: someone else may be on the network.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(24.dp))
+        OutlinedButton(onClick = onCancel) { Text("Cancel") }
+    }
+}
+
+@Composable
+private fun ErrorCard(state: ConnectionState.Failed, onRetry: () -> Unit, onForget: () -> Unit) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(state.message)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onRetry) { Text("Try again") }
+                if (state.forgetFingerprint != null) TextButton(onClick = onForget) { Text("Remove this PC") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddressDialog(onDismiss: () -> Unit, onConnect: (String) -> Unit) {
+    var host by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Enter the PC's address") },
+        text = {
+            Column {
+                Text("Open “Add a phone” on the PC first, then type the address it shows (like 192.168.1.24).", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(host, { host = it.trim() }, singleLine = true, label = { Text("Address") })
+            }
+        },
+        confirmButton = { TextButton(enabled = host.isNotBlank(), onClick = { onConnect(host) }) { Text("Pair") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+private fun scanQr(context: Context, onLink: (PairingLink) -> Unit, onError: (String) -> Unit) {
+    val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+    GmsBarcodeScanning.getClient(context, options).startScan()
+        .addOnSuccessListener { barcode ->
+            val link = PairingLink.parse(barcode.rawValue ?: "")
+            if (link != null) onLink(link) else onError("That QR code isn't from Remote Mouse.")
+        }
+        .addOnFailureListener { e ->
+            if ((e as? MlKitException)?.errorCode != MlKitException.CODE_SCANNER_CANCELLED) {
+                onError("Couldn't scan: ${e.message ?: "scanner unavailable"}. You can enter the address instead.")
+            }
+        }
+}
