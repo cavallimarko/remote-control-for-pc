@@ -10,6 +10,11 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:              # Actions tab, "Run workflow": creates the tag and release for you
+    inputs:
+      version:
+        description: 'Version to release, like 0.2.0 (the tag v0.2.0 is created on the selected branch)'
+        required: true
 
 permissions:
   contents: write
@@ -22,8 +27,11 @@ jobs:
       code: ${{ steps.v.outputs.code }}
     steps:
       - id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
+          v="${v#v}"
           [[ "$v" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "tag must look like v1.2.3"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "code=$(( ${BASH_REMATCH[1]} * 10000 + ${BASH_REMATCH[2]} * 100 + ${BASH_REMATCH[3]} ))" >> "$GITHUB_OUTPUT"
@@ -69,7 +77,7 @@ jobs:
         with: { name: windows, path: windows/Installer/bin/Release/RemoteControlForPc-Setup.msi }
 
   release:
-    needs: [android, windows]
+    needs: [version, android, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -77,4 +85,5 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/RemoteControlForPc.apk dist/RemoteControlForPc-Setup.msi --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          TAG: v${{ needs.version.outputs.version }}
+        run: gh release create "$TAG" --target "$GITHUB_SHA" dist/RemoteControlForPc.apk dist/RemoteControlForPc-Setup.msi --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
