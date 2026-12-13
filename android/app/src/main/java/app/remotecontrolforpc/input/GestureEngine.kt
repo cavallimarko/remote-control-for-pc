@@ -11,7 +11,7 @@ data class PadSettings(
     val scrollSpeed: Float = 1.0f,
     val naturalScroll: Boolean = true,
     val tapToClick: Boolean = true,
-    val showButtons: Boolean = false,
+    val showButtons: Boolean = true,
     val haptics: Boolean = true,
     /** A finger that starts in the right-hand strip scrolls instead of moving the pointer. */
     val edgeScroll: Boolean = true,
