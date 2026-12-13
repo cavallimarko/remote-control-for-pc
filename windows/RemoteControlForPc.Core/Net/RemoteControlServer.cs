@@ -38,8 +38,9 @@ public sealed class RemoteControlServer : IDisposable
     private readonly PairingManager _pairing;
     private readonly InputDispatcher _dispatcher;
     private readonly Watchdog _watchdog;
-    private readonly TcpListener _tcp;
-    private readonly UdpClient _udp;
+    private TcpListener _tcp;
+    private UdpClient _udp;
+    private CancellationTokenSource _gen = new();   // ends the accept and receive loops of the current sockets
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _preAuthSlots = new(MaxPreAuthConnections);
     private readonly object _sessionGate = new();
@@ -81,8 +82,49 @@ public sealed class RemoteControlServer : IDisposable
         TryDisableUdpConnReset();
         _tcp.Start();
         _watchdogTimer.Change(500, 500);
-        _ = Task.Run(AcceptLoopAsync);
-        _ = Task.Run(UdpLoopAsync);
+        StartLoops();
+    }
+
+    private void StartLoops()
+    {
+        var tcp = _tcp; var udp = _udp; var ct = _gen.Token;
+        _ = Task.Run(() => AcceptLoopAsync(tcp, ct));
+        _ = Task.Run(() => UdpLoopAsync(udp, ct));
+    }
+
+    /// <summary>
+    /// Drops the current phone and opens fresh listening sockets on the same ports. After the PC sleeps or the network
+    /// changes, the old sockets can be dead without any error, which leaves the phone unable to connect until the app restarts.
+    /// </summary>
+    public void Restart()
+    {
+        if (_stop.IsCancellationRequested) return;
+        var tcpEp = (IPEndPoint)_tcp.LocalEndpoint;
+        var udpEp = (IPEndPoint)_udp.Client.LocalEndPoint!;
+        DisconnectActive();
+        _gen.Cancel();
+        try { _tcp.Stop(); } catch (SocketException) { }
+        _udp.Dispose();
+        _dispatcher.ReleaseAll();
+        _gen = new CancellationTokenSource();
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                _tcp = new TcpListener(tcpEp);
+                _udp = new UdpClient(udpEp);
+                break;
+            }
+            catch (SocketException) when (attempt < 10)
+            {
+                try { _tcp.Stop(); } catch (SocketException) { }
+                Thread.Sleep(300);                                  // the old socket may still be closing
+            }
+        }
+        TryDisableUdpConnReset();
+        _tcp.Start();
+        StartLoops();
+        Log?.Invoke("listeners restarted");
     }
 
     public void DisconnectActive()
@@ -96,6 +138,7 @@ public sealed class RemoteControlServer : IDisposable
     public void Dispose()
     {
         _stop.Cancel();
+        _gen.Cancel();
         _watchdogTimer.Dispose();
         _tcp.Stop();
         _udp.Dispose();
@@ -104,15 +147,15 @@ public sealed class RemoteControlServer : IDisposable
 
     // ---------------- TCP ----------------
 
-    private async Task AcceptLoopAsync()
+    private async Task AcceptLoopAsync(TcpListener tcp, CancellationToken ct)
     {
-        while (!_stop.IsCancellationRequested)
+        while (!ct.IsCancellationRequested && !_stop.IsCancellationRequested)
         {
             TcpClient client;
-            try { client = await _tcp.AcceptTcpClientAsync(_stop.Token).ConfigureAwait(false); }
+            try { client = await tcp.AcceptTcpClientAsync(ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
             catch (ObjectDisposedException) { return; }
-            catch (SocketException) { continue; }
+            catch (SocketException) { if (ct.IsCancellationRequested) return; await Task.Delay(100, CancellationToken.None).ConfigureAwait(false); continue; }
             _ = Task.Run(() => HandleAsync(client));
         }
     }
@@ -279,15 +322,15 @@ public sealed class RemoteControlServer : IDisposable
 
     // ---------------- UDP ----------------
 
-    private async Task UdpLoopAsync()
+    private async Task UdpLoopAsync(UdpClient udp, CancellationToken ct)
     {
-        while (!_stop.IsCancellationRequested)
+        while (!ct.IsCancellationRequested && !_stop.IsCancellationRequested)
         {
             UdpReceiveResult r;
-            try { r = await _udp.ReceiveAsync(_stop.Token).ConfigureAwait(false); }
+            try { r = await udp.ReceiveAsync(ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
             catch (ObjectDisposedException) { return; }
-            catch (SocketException) { continue; }
+            catch (SocketException) { if (ct.IsCancellationRequested) return; await Task.Delay(100, CancellationToken.None).ConfigureAwait(false); continue; }
 
             if (_paused) continue;
             var datagram = r.Buffer;

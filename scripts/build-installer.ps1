@@ -8,7 +8,8 @@
 
 param(
     [string]$CertThumbprint,
-    [switch]$UiAccess
+    [switch]$UiAccess,
+    [string]$Version = '0.1.0'      # 1.2.3, from the release tag
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,7 +22,7 @@ Remove-Item $publish -Recurse -Force -ErrorAction SilentlyContinue
 
 dotnet publish "$root\windows\RemoteControlForPc.Server" -c Release -r win-x64 --self-contained true -o $publish `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None `
-    -p:UiAccess=$($UiAccess.IsPresent.ToString().ToLower()) --nologo -v quiet
+    -p:UiAccess=$($UiAccess.IsPresent.ToString().ToLower()) -p:Version=$Version --nologo -v quiet
 if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
 
 if ($CertThumbprint) {
@@ -32,7 +33,7 @@ if ($CertThumbprint) {
     "signed: $($sig.SignerCertificate.Subject)"
 }
 
-dotnet build "$root\windows\Installer" -c Release -p:PublishDir=$publish --nologo -v quiet
+dotnet build "$root\windows\Installer" -c Release -p:PublishDir=$publish -p:AppVersion=$Version --nologo -v quiet
 if ($LASTEXITCODE -ne 0) { throw 'installer build failed' }
 
 $msi = Get-ChildItem "$root\windows\Installer\bin" -Recurse -Filter 'RemoteControlForPc-Setup.msi' | Select-Object -First 1

@@ -6,6 +6,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// The release workflow passes the version from the git tag: -PappVersion=1.2.3 -PappVersionCode=10203
+val appVersion = (project.findProperty("appVersion") as String?) ?: "0.1.0"
+val appVersionCode = (project.findProperty("appVersionCode") as String?)?.toInt() ?: 1
+val releaseKeystore: String? = System.getenv("ANDROID_KEYSTORE_PATH")
+
 android {
     namespace = "app.remotecontrolforpc"
     compileSdk = 36
@@ -14,13 +19,26 @@ android {
         applicationId = "app.remotecontrolforpc"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersion
+    }
+
+    // Updates only install over the installed app when signed with the same key every time, so releases use one fixed keystore.
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 

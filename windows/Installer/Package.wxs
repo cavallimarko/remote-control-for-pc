@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall">
-  <Package Name="Remote Control for PC" Manufacturer="Remote Control for PC" Version="0.1.0" UpgradeCode="6f1c5a3e-3a52-4f0e-9d63-2b7b1d0c8a11"
+  <Package Name="Remote Control for PC" Manufacturer="Remote Control for PC" Version="$(AppVersion)" UpgradeCode="6f1c5a3e-3a52-4f0e-9d63-2b7b1d0c8a11"
            Scope="perMachine" InstallerVersion="500" Compressed="yes">
     <MajorUpgrade DowngradeErrorMessage="A newer version of Remote Control for PC is already installed." />
     <MediaTemplate EmbedCab="yes" />

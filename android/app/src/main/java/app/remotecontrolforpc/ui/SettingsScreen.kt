@@ -39,6 +39,8 @@ fun SettingsScreen(graph: Graph, session: Session) {
         Toggle("Edge scrolling", "Drag one finger along the right edge of the pad", s.edgeScroll) { v -> update { it.copy(edgeScroll = v) } }
         Toggle("Haptic feedback", null, s.haptics) { v -> update { it.copy(haptics = v) } }
 
+        UpdateBanner(graph, alwaysShow = true)
+
         val pc = if (session.bluetooth) null else data.pcs.firstOrNull { it.name == pcName }
         OutlinedButton(
             onClick = { if (pc != null) graph.forget(pc.fingerprint) else session.disconnect() },

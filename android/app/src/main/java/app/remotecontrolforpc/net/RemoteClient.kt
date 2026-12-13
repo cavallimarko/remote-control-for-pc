@@ -93,9 +93,9 @@ class RemoteClient(
     private var job: Job? = null
 
     /** Connects (and pairs first, for a new PC). [onPaired] is called with the PC to save as soon as pairing succeeds. */
-    fun start(target: Target, deviceId: ByteArray, onPaired: (SavedPc) -> Unit) {
+    fun start(target: Target, deviceId: ByteArray, resolve: (SavedPc) -> SavedPc = { it }, onPaired: (SavedPc) -> Unit) {
         job?.cancel()
-        job = scope.launch { run(target, deviceId, onPaired) }
+        job = scope.launch { run(target, deviceId, onPaired, resolve) }
     }
 
     fun disconnect() {
@@ -131,7 +131,7 @@ class RemoteClient(
 
     // ---- connection ----
 
-    private suspend fun run(initial: Target, deviceId: ByteArray, onPaired: (SavedPc) -> Unit) {
+    private suspend fun run(initial: Target, deviceId: ByteArray, onPaired: (SavedPc) -> Unit, resolve: (SavedPc) -> SavedPc) {
         var target = initial
         var established = false
         var attempt = 0
@@ -149,12 +149,14 @@ class RemoteClient(
                 currentCoroutineContext().ensureActive()
                 connected = false
                 _latencyMs.value = -1
-                // Retry a few times only for a session that had worked: Wi-Fi hiccups, PC waking up.
+                // Keep trying for a session that had worked (Wi-Fi hiccups, the PC going to sleep and waking up), for about
+                // five minutes. The PC's address may have changed meanwhile, so look it up again before each try.
                 val saved = target as? Target.Saved
-                if (saved != null && established && e !is ServerError && attempt < MAX_RETRIES) {
+                if (saved != null && established && e !is ServerError && e !is PinMismatch && attempt < MAX_RETRIES) {
                     attempt++
                     _state.value = ConnectionState.Connecting(saved.pc.name)
-                    delay(1000L shl (attempt - 1))
+                    delay(minOf(1000L shl minOf(attempt - 1, 3), MAX_RETRY_DELAY_MS))
+                    target = Target.Saved(runCatching { resolve(saved.pc) }.getOrDefault(saved.pc))
                     continue
                 }
                 _state.value = failure(e, saved?.pc)
@@ -339,6 +341,7 @@ class RemoteClient(
         const val PROBE_INTERVAL_MS = 300L
         const val PROBE_RETRY_MS = 3000L
         const val PROBE_WINDOW_NS = 2_000_000_000L
-        const val MAX_RETRIES = 3
+        const val MAX_RETRIES = 60
+        const val MAX_RETRY_DELAY_MS = 5000L
     }
 }
