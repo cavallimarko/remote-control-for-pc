@@ -28,10 +28,11 @@ android {
         // Anyone could therefore sign an APK that looks like an update, but the app only downloads updates from this
         // repository's releases. To keep the key private instead, set the ANDROID_KEYSTORE_* variables (the workflow passes them).
         create("release") {
-            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH") ?: "release.jks")
-            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: "remotecontrolforpc"
-            keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "release"
-            keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: "remotecontrolforpc"
+            fun env(name: String, fallback: String) = System.getenv(name)?.takeIf { it.isNotEmpty() } ?: fallback   // CI passes empty strings for unset secrets
+            storeFile = file(env("ANDROID_KEYSTORE_PATH", "release.jks"))
+            storePassword = env("ANDROID_KEYSTORE_PASSWORD", "remotecontrolforpc")
+            keyAlias = env("ANDROID_KEY_ALIAS", "release")
+            keyPassword = env("ANDROID_KEY_PASSWORD", "remotecontrolforpc")
         }
     }
 
