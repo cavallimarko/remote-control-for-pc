@@ -43,6 +43,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4     # caches downloaded dependencies between runs
       # The runner already has the Android SDK; accept its licenses and add the platform the app compiles against.
       - name: Android SDK
         run: |
@@ -64,7 +65,12 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleRelease -PappVersion=${{ needs.version.outputs.version }} -PappVersionCode=${{ needs.version.outputs.code }}
+          # Maven Central sometimes answers 429 (too many requests) to shared CI runners; waiting and retrying fixes it.
+          for attempt in 1 2 3 4; do
+            ./gradlew testDebugUnitTest assembleRelease -PappVersion=${{ needs.version.outputs.version }} -PappVersionCode=${{ needs.version.outputs.code }} && exit 0
+            echo "Gradle failed (attempt $attempt), retrying in 90 s"; sleep 90
+          done
+          exit 1
       - run: cp android/app/build/outputs/apk/release/app-release.apk RemoteControlForPc.apk
       - uses: actions/upload-artifact@v4
         with: { name: android, path: RemoteControlForPc.apk }
