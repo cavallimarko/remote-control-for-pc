@@ -11,6 +11,8 @@
     <RootNamespace>RemoteControlForPc.Server</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Version>0.1.0</Version>
+    <!-- Source link revision suffix would break the version comparison in the updater -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 

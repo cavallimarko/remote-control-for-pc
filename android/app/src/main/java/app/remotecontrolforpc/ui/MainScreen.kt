@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -37,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.remotecontrolforpc.Session
 import app.remotecontrolforpc.Graph
 import app.remotecontrolforpc.input.KeyboardController
+import app.remotecontrolforpc.input.Keys
 
 private enum class Tab(val label: String, val glyph: String) {
     Pad("Pad", "◉"), Keys("Keys", "⌨"), Media("Media", "▶"), Settings("Settings", "⚙")
@@ -80,6 +82,8 @@ fun MainScreen(graph: Graph, session: Session) {
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.weight(1f))
+                // Always reachable, on every tab: the Windows sign-in screen can't be clicked, so Enter has to be one tap away.
+                Button(onClick = { client.combo(listOf(Keys.Enter)) }) { Text("⏎ Enter") }
                 TextButton(onClick = session.disconnect) { Text("Disconnect") }
             }
         },

@@ -79,6 +79,7 @@ private fun ConnectScreen(graph: Graph, state: ConnectionState, onBluetooth: () 
         Column(Modifier.safeDrawingPadding().padding(horizontal = 20.dp, vertical = 16.dp)) {
             Text("Remote Control for PC", fontSize = 32.sp, fontWeight = FontWeight.Light)
             Spacer(Modifier.height(16.dp))
+            UpdateBanner(graph, alwaysShow = false)
 
             when (state) {
                 is ConnectionState.Connecting -> Busy("Connecting to ${state.pcName}…") { graph.client.disconnect() }

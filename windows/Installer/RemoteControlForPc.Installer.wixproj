@@ -4,7 +4,8 @@
     <InstallerPlatform>x64</InstallerPlatform>
     <SuppressValidation>false</SuppressValidation>
     <!-- Folder with the published server, set by scripts/build-installer.ps1 -->
-    <DefineConstants>$(DefineConstants);PublishDir=$(PublishDir)</DefineConstants>
+    <AppVersion Condition="'$(AppVersion)' == ''">0.1.0</AppVersion>
+    <DefineConstants>$(DefineConstants);PublishDir=$(PublishDir);AppVersion=$(AppVersion)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WixToolset.Firewall.wixext" Version="5.0.2" />

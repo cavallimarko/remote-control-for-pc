@@ -11,9 +11,11 @@ import app.remotecontrolforpc.discovery.Discovery
 import app.remotecontrolforpc.discovery.PcDiscovery
 import app.remotecontrolforpc.bluetooth.BtHidController
 import app.remotecontrolforpc.input.PcInput
+import app.remotecontrolforpc.net.ConnectionState
 import app.remotecontrolforpc.net.RemoteClient
 import kotlinx.coroutines.launch
 import app.remotecontrolforpc.net.Target
+import app.remotecontrolforpc.update.AppUpdater
 import app.remotecontrolforpc.protocol.Hex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,12 +51,14 @@ class Graph(app: Application) {
     private var lastTarget: Target? = null
 
     val settings = SettingsStore(app)
+    val updater = AppUpdater(app)
     val discovery = PcDiscovery(app)
     val client = RemoteClient(scope, Build.MODEL ?: "Android phone")
     val bluetooth = BtHidController(app, scope)
     private val wifiNote = MutableStateFlow("")
 
     init {
+        scope.launch { updater.check() }          // quietly, once per start; the connect screen shows a banner if there is something newer
         scope.launch { client.transport.collect { wifiNote.value = if (it == RemoteClient.Transport.Tcp) "TCP" else "" } }
     }
 
@@ -101,12 +105,30 @@ class Graph(app: Application) {
         client.disconnect()
     }
 
+    /** Reconnects after a failure, for example when the app comes back to the front after the phone or PC slept. */
+    fun retryIfFailed() {
+        if (client.state.value is ConnectionState.Failed) retry()
+    }
+
+    /** Used between reconnect attempts: the PC may have a new address after sleeping, so ask the network who is there. */
+    private fun resolve(pc: SavedPc): SavedPc {
+        discovery.start()
+        val found = discovery.found.value.firstOrNull { Discovery.matchSaved(it, listOf(pc)) != null } ?: return pc
+        val updated = pc.copy(host = found.host, port = found.port)
+        if (updated != pc) {
+            _data.value = _data.value.withPc(updated)
+            secure.save(_data.value)
+        }
+        return updated
+    }
+
     private fun begin(target: Target) {
         lastTarget = target
-        client.start(target, Hex.decode(_data.value.deviceIdHex)) { pc ->
+        client.start(target, Hex.decode(_data.value.deviceIdHex), resolve = ::resolve) { pc ->
             _data.value = _data.value.withPc(pc)
             secure.save(_data.value)
             lastTarget = Target.Saved(pc)          // the one-time token is used up; retry with the device token
         }
     }
 }
+

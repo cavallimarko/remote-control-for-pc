@@ -52,6 +52,15 @@ Produces `windows/Installer/bin/Release/RemoteControlForPc-Setup.msi`: a self-co
 
 To control windows that run as administrator, build with `-UiAccess -CertThumbprint <thumbprint>`. Windows only starts a uiAccess program that is signed with a certificate the PC trusts and installed under Program Files. `scripts/dev-signing-cert.ps1` (run as administrator) creates and trusts a development certificate; use a real code-signing certificate for anything you hand to other people. The lock screen and UAC prompts stay out of reach either way.
 
+## Releases and auto-update
+
+Pushing a tag such as `v0.2.0` runs `.github/workflows/release.yml`, which tests, builds the signed Android APK and the Windows MSI, and publishes them as a GitHub Release. The version comes from the tag. The apps update themselves from the latest release:
+
+* **Windows**: checks 20 seconds after start and every 6 hours, and via the tray menu's "Check for updates". It shows a balloon; clicking it asks to install, downloads the MSI (checked against GitHub's SHA-256), quits, and Windows Installer upgrades it (administrator approval) and the app restarts.
+* **Android**: checks on every app start. A banner on the connect screen (and Settings, with a manual check) downloads the APK and opens Android's installer. Android always asks you to confirm, and the first time asks you to allow installs from this app.
+
+One-time setup: Android only installs an update over the old app if it is signed with the same key, so create a keystore and add the repository secrets listed at the top of the workflow file (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Keep the keystore backed up. Versions already installed from the first build (0.1.0, debug-signed) have to be reinstalled once by hand. The MSI is not code-signed, so Windows SmartScreen may warn on a manual install.
+
 ## Status
 
 Checked by running it:
@@ -74,5 +83,5 @@ Never run on a physical phone, a real network or an installed copy:
 
 Not done:
 
-* Lock screen and UAC prompts (the secure desktop) cannot be controlled by a normal app.
+* Lock screen and UAC prompts (the secure desktop) cannot be controlled by a normal app, so in Wi-Fi mode the Enter button does nothing on the Windows sign-in screen. Bluetooth mode is a real keyboard to Windows and works there (Enter to open the password box; type the PIN or password with the Keys tab).
 * No Play Store or release signing setup for the Android app (debug APK only).
