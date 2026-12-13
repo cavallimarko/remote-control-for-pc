@@ -9,7 +9,6 @@ plugins {
 // The release workflow passes the version from the git tag: -PappVersion=1.2.3 -PappVersionCode=10203
 val appVersion = (project.findProperty("appVersion") as String?) ?: "0.1.0"
 val appVersionCode = (project.findProperty("appVersionCode") as String?)?.toInt() ?: 1
-val releaseKeystore: String? = System.getenv("ANDROID_KEYSTORE_PATH")
 
 android {
     namespace = "app.remotecontrolforpc"
@@ -25,20 +24,21 @@ android {
 
     // Updates only install over the installed app when signed with the same key every time, so releases use one fixed keystore.
     signingConfigs {
-        if (releaseKeystore != null) {
-            create("release") {
-                storeFile = file(releaseKeystore)
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
-            }
+        // The key is committed on purpose so that CI needs no secrets and every release is signed with the same key.
+        // Anyone could therefore sign an APK that looks like an update, but the app only downloads updates from this
+        // repository's releases. To keep the key private instead, set the ANDROID_KEYSTORE_* variables (the workflow passes them).
+        create("release") {
+            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH") ?: "release.jks")
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: "remotecontrolforpc"
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "release"
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: "remotecontrolforpc"
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
