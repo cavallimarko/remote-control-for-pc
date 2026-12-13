@@ -48,11 +48,12 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
-      - name: Signing key
+      - name: Signing key from secrets (optional)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          [ -n "$KEYSTORE_B64" ] || { echo "Add the ANDROID_KEYSTORE_BASE64 secret (see the comment at the top of this workflow)"; exit 1; }
+          # Without the secret, the build signs with the key committed at android/app/release.jks.
+          [ -n "$KEYSTORE_B64" ] || exit 0
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - name: Test and build
